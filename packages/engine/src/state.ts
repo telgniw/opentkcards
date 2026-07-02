@@ -32,6 +32,9 @@ export interface InitialStateConfig {
 }
 
 export function initialState(cfg: InitialStateConfig): GameState {
+  if (new Set(cfg.players.map((p) => p.id)).size !== cfg.players.length)
+    throw new Error("duplicate player id");
+  // cfg.rng is aliased, not copied: the engine's single mutable rng source
   return {
     players: cfg.players.map((p, i) => ({
       id: p.id,
@@ -83,9 +86,14 @@ export function applyEvent(s: GameState, e: GameEvent): void {
     case "cards-moved": {
       const from = zoneArray(s, e.from);
       const to = zoneArray(s, e.to);
+      // pre-validate (incl. duplicates) so a bad event leaves state untouched
+      if (new Set(e.cards).size !== e.cards.length)
+        throw new Error("cards-moved lists a card twice");
+      for (const id of e.cards)
+        if (!from.some((c) => c.instanceId === id))
+          throw new Error(`card ${id} not in source zone`);
       for (const id of e.cards) {
         const i = from.findIndex((c) => c.instanceId === id);
-        if (i < 0) throw new Error(`card ${id} not in source zone`);
         to.push(from.splice(i, 1)[0]!);
       }
       break;
@@ -112,8 +120,19 @@ export function applyEvent(s: GameState, e: GameEvent): void {
       s.finished = true;
       s.winners = e.winners;
       break;
-    default:
-      break; // informational events do not mutate state
+    case "game-started":
+    case "phase-ended":
+    case "deck-reshuffled":
+    case "card-played":
+    case "question-asked":
+    case "answered":
+    case "damage-applied":
+      break; // informational: no state delta
+    default: {
+      // new event variants must be classified here or fail to compile
+      const _exhaustive: never = e;
+      throw new Error(`unhandled event ${(_exhaustive as GameEvent).t}`);
+    }
   }
 }
 

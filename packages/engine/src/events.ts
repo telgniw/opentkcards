@@ -38,6 +38,9 @@ export type GameEvent =
       target: PlayerId;
       amount: number;
     }
+  // hp is authoritative (the post-clamp value); delta records intent. hp can
+  // never exceed maxHp — temporary-hp mechanics must raise maxHp instead.
   | { t: "hp-changed"; player: PlayerId; delta: number; hp: number }
+  // role is informational (log readability); apply reveals the stored role
   | { t: "player-died"; player: PlayerId; role: string | null }
   | { t: "game-ended"; winners: PlayerId[]; reason: string };

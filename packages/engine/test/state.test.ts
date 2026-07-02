@@ -63,4 +63,32 @@ describe("state/apply", () => {
     s.draw.pop();
     expect(() => checkInvariants(s, expected)).toThrow(/missing|conservation/i);
   });
+
+  it("cards-moved throws and leaves state untouched on absent card", () => {
+    const s = twoPlayerState();
+    expect(() =>
+      applyEvent(s, {
+        t: "cards-moved",
+        cards: [99],
+        from: { zone: "draw" },
+        to: { zone: "discard" },
+        reason: "test",
+      }),
+    ).toThrow(/not in source zone/);
+    expect(s.draw).toHaveLength(3);
+    expect(s.discard).toHaveLength(0);
+  });
+
+  it("hp-changed clamps overkill to 0", () => {
+    const s = twoPlayerState();
+    applyEvent(s, { t: "hp-changed", player: "p2", delta: -10, hp: 0 });
+    expect(s.players[1]!.hp).toBe(0);
+  });
+
+  it("hp-changed throws when the event hp field is inconsistent", () => {
+    const s = twoPlayerState();
+    expect(() =>
+      applyEvent(s, { t: "hp-changed", player: "p2", delta: -1, hp: 99 }),
+    ).toThrow(/inconsistent/);
+  });
 });
