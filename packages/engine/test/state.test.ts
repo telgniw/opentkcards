@@ -69,7 +69,7 @@ describe("state/apply", () => {
     expect(() =>
       applyEvent(s, {
         t: "cards-moved",
-        cards: [99],
+        cards: [1, 99], // 1 is present: proves pre-validation, not just throw
         from: { zone: "draw" },
         to: { zone: "discard" },
         reason: "test",
