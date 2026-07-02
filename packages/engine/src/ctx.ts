@@ -26,10 +26,6 @@ export interface ResponseWindowOptions {
   onAllDeclined: () => void;
 }
 
-export interface DamageContext extends EffectContext {
-  damage: { source: PlayerId | null; target: PlayerId; amount: number };
-}
-
 export interface TriggerContext extends EffectContext {
   owner: PlayerId; // owner of the triggering skill
   damage?: { source: PlayerId | null; target: PlayerId; amount: number };

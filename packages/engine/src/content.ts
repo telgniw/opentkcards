@@ -46,7 +46,10 @@ export interface ModeDef {
   id: string;
   seats: { min: number; max: number };
   phases: PhaseDef[];
-  // assign roles / anything pre-game; runs before the first turn
+  // Sanctioned carve-out from "all mutation via events": setup runs inside
+  // Game.create BEFORE the event log starts, as part of initial-state
+  // construction. Replay is artifact-based (config + commands re-runs
+  // create, hence setup); the event log alone does not capture setup.
   setup: (state: GameState) => void;
   // decide consequences of a death; game ends iff winners returned
   onDeath: (state: GameState, dead: PlayerId) => { winners: PlayerId[] } | null;
@@ -88,10 +91,13 @@ export class Registry {
   }
 
   validate(): void {
-    for (const c of this.characters.values())
+    for (const c of this.characters.values()) {
+      if (new Set(c.skills).size !== c.skills.length)
+        throw new Error(`character ${c.id} lists a skill twice`);
       for (const s of c.skills)
         if (!this.skills.has(s))
           throw new Error(`character ${c.id} references unknown skill ${s}`);
+    }
   }
 
   private get<T>(map: Map<string, T>, id: string, kind: string): T {

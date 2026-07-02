@@ -57,4 +57,48 @@ describe("content registry", () => {
       ]),
     ).toThrow(/unknown skill/i);
   });
+
+  it("rejects characters listing a skill twice", () => {
+    const skill = {
+      id: "fx-s",
+      at: "on-death" as const,
+      forced: true,
+      when: () => true,
+      effect: () => {},
+    };
+    expect(() =>
+      buildRegistry([
+        mod({
+          skills: [skill],
+          characters: [{ id: "fx-c", maxHp: 3, skills: ["fx-s", "fx-s"] }],
+        }),
+      ]),
+    ).toThrow(/twice/i);
+  });
+
+  it("accepts valid skill references and unknown-id getters throw", () => {
+    const skill = {
+      id: "fx-s",
+      at: "on-death" as const,
+      forced: true,
+      when: () => true,
+      effect: () => {},
+    };
+    const r = buildRegistry([
+      mod({
+        skills: [skill],
+        characters: [{ id: "fx-c", maxHp: 3, skills: ["fx-s"] }],
+      }),
+    ]);
+    expect(r.character("fx-c").skills).toEqual(["fx-s"]);
+    expect(() => r.card("nope")).toThrow(/unknown card/i);
+  });
+
+  it("records module versions in load order", () => {
+    const r = buildRegistry([mod({}), { ...mod({}), id: "m2", version: "0.1.0" }]);
+    expect(r.moduleVersions).toEqual([
+      { id: "m1", version: "0.0.1" },
+      { id: "m2", version: "0.1.0" },
+    ]);
+  });
 });
