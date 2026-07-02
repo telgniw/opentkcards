@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rngInt, seedRng, shuffle } from "../src/rng.js";
+import { nextU32, rngInt, seedRng, shuffle } from "../src/rng.js";
 
 describe("rng", () => {
   it("same seed produces the same sequence", () => {
@@ -27,6 +27,16 @@ describe("rng", () => {
     const arr2 = [1, 2, 3, 4, 5, 6, 7, 8];
     shuffle(s2, arr2);
     expect(arr2).toEqual(arr);
+    expect(arr).not.toEqual([1, 2, 3, 4, 5, 6, 7, 8]); // guards no-op shuffle
+  });
+
+  it("golden values pin the sequence across code versions", () => {
+    // If this breaks, the change breaks every stored replay artifact.
+    const s = seedRng(42);
+    const got = Array.from({ length: 6 }, () => nextU32(s));
+    expect(got).toEqual([
+      3825871779, 1851418855, 1383259262, 890322987, 2796912455, 4258306155,
+    ]);
   });
 
   it("rngInt stays in range", () => {

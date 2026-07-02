@@ -1,3 +1,4 @@
+// Mutated in place by nextU32/shuffle; the engine's single randomness source.
 export interface RngState {
   a: number;
   b: number;
@@ -5,6 +6,7 @@ export interface RngState {
   d: number;
 }
 
+// seed is coerced to uint32
 export function seedRng(seed: number): RngState {
   let h = seed >>> 0;
   const split = (): number => {
@@ -22,15 +24,19 @@ export function seedRng(seed: number): RngState {
   return s;
 }
 
+// Canonical sfc32: the counter d must feed t so it perturbs the chaotic
+// a/b/c state (minimum period guarantee). Do not compress this.
 export function nextU32(s: RngState): number {
-  const t = (s.a + s.b) >>> 0;
+  const t = (s.a + s.b + s.d) >>> 0;
+  s.d = (s.d + 1) >>> 0;
   s.a = (s.b ^ (s.b >>> 9)) >>> 0;
   s.b = (s.c + (s.c << 3)) >>> 0;
-  s.c = (((s.c << 21) | (s.c >>> 11)) + ((s.d = (s.d + 1) >>> 0), t)) >>> 0;
-  return (t + s.d) >>> 0;
+  s.c = (((s.c << 21) | (s.c >>> 11)) + t) >>> 0;
+  return t;
 }
 
 // Modulo bias is negligible for game-sized n and keeps the code simple.
+// n <= 0 returns 0 without consuming a draw; any n >= 1 consumes exactly one.
 export function rngInt(s: RngState, n: number): number {
   if (n <= 0) return 0;
   return nextU32(s) % n;
