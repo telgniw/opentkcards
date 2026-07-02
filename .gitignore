@@ -1,0 +1,6 @@
+# Private planning documents — never committed
+/docs/superpowers/
+
+# Dependencies and build output
+node_modules/
+dist/
