@@ -2,12 +2,24 @@ import { Frame, PUMP_ITERATION_CAP, STACK_DEPTH_CAP } from "./frames.js";
 import type { GameEvent, PlayerId } from "./events.js";
 import type { Command, Question } from "./questions.js";
 import type { CommandError } from "./errors.js";
-import type { Registry } from "./content.js";
-import { applyEvent, checkInvariants, type GameState } from "./state.js";
+import { buildRegistry, type ContentModule, type Registry } from "./content.js";
+import { applyEvent, checkInvariants, initialState, player, type GameState } from "./state.js";
+import { seedRng, shuffle } from "./rng.js";
+import { TurnDirector } from "./turn.js";
+import { drawCards } from "./ctx.js";
+import type { CardInstance } from "./events.js";
 
 export type SubmitResult =
   | { ok: true; events: GameEvent[]; pending: Question | null }
   | { ok: false; error: CommandError };
+
+export interface GameConfig {
+  content: ContentModule[];
+  mode: string;
+  players: { id: PlayerId; character: string }[];
+  seed: number;
+  startingHandSize?: number; // default 4
+}
 
 export class Game {
   readonly eventLog: GameEvent[] = [];
@@ -26,6 +38,59 @@ export class Game {
 
   static forTest(state: GameState, registry: Registry, modeId = ""): Game {
     return new Game(state, registry, modeId);
+  }
+
+  static create(cfg: GameConfig): Game {
+    const registry = buildRegistry(cfg.content);
+    const mode = registry.mode(cfg.mode);
+    if (
+      cfg.players.length < mode.seats.min ||
+      cfg.players.length > mode.seats.max
+    )
+      throw new Error("player count outside mode seat range");
+
+    const rng = seedRng(cfg.seed);
+    let instanceId = 0;
+    const deck: CardInstance[] = registry
+      .allCards()
+      .flatMap((def) =>
+        def.copies.map((c) => ({
+          instanceId: ++instanceId,
+          defId: def.id,
+          suit: c.suit,
+          rank: c.rank,
+        })),
+      );
+    shuffle(rng, deck);
+
+    const state = initialState({
+      players: cfg.players.map((p) => {
+        const ch = registry.character(p.character);
+        return { id: p.id, character: { id: ch.id, maxHp: ch.maxHp } };
+      }),
+      draw: deck,
+      rng,
+    });
+    mode.setup(state);
+
+    const g = new Game(state, registry, mode.id);
+    g._setExpectedCards(new Set(deck.map((c) => c.instanceId)));
+    g._emit({
+      t: "game-started",
+      players: cfg.players.map((p) => p.id),
+      seed: cfg.seed,
+      mode: mode.id,
+    });
+    const handSize = cfg.startingHandSize ?? 4;
+    for (const p of state.players) drawCards(g, p.id, handSize);
+    g._push(new TurnDirector(mode));
+    g._pump();
+    return g;
+  }
+
+  // Temporary: Task 11 replaces this with the real filtered PlayerView.
+  viewFor(id: PlayerId): { yourHand: CardInstance[] } {
+    return { yourHand: [...player(this.state, id).hand] };
   }
 
   get pending(): Question | null {
