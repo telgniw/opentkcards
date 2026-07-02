@@ -1,0 +1,13 @@
+{
+  "name": "@opencards/sim",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "cli": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@opencards/engine": "workspace:*"
+  }
+}
