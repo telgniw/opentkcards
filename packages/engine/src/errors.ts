@@ -1,4 +1,5 @@
 export type CommandErrorCode =
+  | "game-crashed"
   | "game-finished"
   | "not-awaiting-you"
   | "unknown-question"

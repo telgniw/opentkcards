@@ -15,7 +15,8 @@ export class Game {
   private pendingQ: { frame: Frame; question: Question } | null = null;
   private questionCounter = 0;
   private expectedCards: Set<number> | null = null;
-  checkInvariantsOnEmit = true;
+  private crashedFlag = false;
+  _checkInvariantsOnEmit = true;
 
   private constructor(
     readonly state: GameState,
@@ -30,6 +31,10 @@ export class Game {
   get pending(): Question | null {
     return this.pendingQ?.question ?? null;
   }
+  // true after an exception escaped resolution: the game is unadvanceable
+  get crashed(): boolean {
+    return this.crashedFlag;
+  }
   get finished(): boolean {
     return this.state.finished;
   }
@@ -40,7 +45,7 @@ export class Game {
   _emit(e: GameEvent): void {
     applyEvent(this.state, e);
     this.eventLog.push(e);
-    if (this.checkInvariantsOnEmit)
+    if (this._checkInvariantsOnEmit)
       checkInvariants(this.state, this.expectedCards ?? undefined);
   }
 
@@ -72,6 +77,11 @@ export class Game {
     if (this.pendingQ) throw new Error("invariant: question already pending");
     if (question.options.length === 0)
       throw new Error("invariant: question with no options");
+    if (
+      new Set(question.options.map((o) => o.id)).size !==
+      question.options.length
+    )
+      throw new Error("invariant: duplicate option id");
     this.pendingQ = { frame, question };
     this._emit({ t: "question-asked", question });
   }
@@ -90,6 +100,8 @@ export class Game {
   }
 
   submit(cmd: Command): SubmitResult {
+    if (this.crashedFlag)
+      return err("game-crashed", "engine crashed mid-resolution; unadvanceable");
     if (this.finished)
       return err("game-finished", "the game is over");
     if (!this.pendingQ || this.pendingQ.question.id !== cmd.questionId)
@@ -102,15 +114,22 @@ export class Game {
 
     const startIdx = this.eventLog.length;
     const frame = this.pendingQ.frame;
+    if (frame !== this._top())
+      throw new Error("invariant: answering frame is not on top");
     this.pendingQ = null;
-    this._emit({
-      t: "answered",
-      player: cmd.player,
-      questionId: q.id,
-      optionId: opt.id,
-    });
-    frame.proceed(this, opt.action);
-    this._pump();
+    try {
+      this._emit({
+        t: "answered",
+        player: cmd.player,
+        questionId: q.id,
+        optionId: opt.id,
+      });
+      frame.proceed(this, opt.action);
+      this._pump();
+    } catch (e) {
+      this.crashedFlag = true; // poison: further submits get game-crashed
+      throw e;
+    }
     return {
       ok: true,
       events: this.eventLog.slice(startIdx),
