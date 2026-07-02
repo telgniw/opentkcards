@@ -1,0 +1,128 @@
+import type { CardInstance, PlayerId, Suit } from "./events.js";
+import type {
+  EffectContext,
+  PhaseContext,
+  TriggerContext,
+} from "./ctx.js";
+import type { TimingPoint } from "./triggers.js";
+import type { GameState } from "./state.js";
+
+export interface TargetSpec {
+  count: 0 | 1;
+  // candidate is always another alive player; omit filter to allow all
+  filter?: (state: GameState, source: PlayerId, candidate: PlayerId) => boolean;
+}
+
+export interface CardDef {
+  id: string;
+  type: "basic" | "trick" | "equipment";
+  copies: { suit: Suit; rank: number }[];
+  targets: TargetSpec;
+  // omit for always-playable; return false to hide from play-phase options
+  playableWhen?: (state: GameState, player: PlayerId) => boolean;
+  resolve: (ctx: EffectContext, targets: PlayerId[], card: CardInstance) => void;
+}
+
+export interface SkillDef {
+  id: string;
+  at: TimingPoint;
+  forced: boolean;
+  when: (ctx: TriggerContext) => boolean;
+  effect: (ctx: TriggerContext) => void;
+}
+
+export interface CharacterDef {
+  id: string;
+  maxHp: number;
+  skills: string[];
+}
+
+export interface PhaseDef {
+  id: string;
+  run: (ctx: PhaseContext, player: PlayerId) => void;
+}
+
+export interface ModeDef {
+  id: string;
+  seats: { min: number; max: number };
+  phases: PhaseDef[];
+  // assign roles / anything pre-game; runs before the first turn
+  setup: (state: GameState) => void;
+  // decide consequences of a death; game ends iff winners returned
+  onDeath: (state: GameState, dead: PlayerId) => { winners: PlayerId[] } | null;
+}
+
+export interface ContentModule {
+  id: string;
+  version: string;
+  cards?: CardDef[];
+  skills?: SkillDef[];
+  characters?: CharacterDef[];
+  modes?: ModeDef[];
+}
+
+export class Registry {
+  private cards = new Map<string, CardDef>();
+  private skills = new Map<string, SkillDef>();
+  private characters = new Map<string, CharacterDef>();
+  private modes = new Map<string, ModeDef>();
+  readonly moduleVersions: { id: string; version: string }[] = [];
+
+  private addAll<T extends { id: string }>(
+    map: Map<string, T>,
+    items: T[] | undefined,
+    kind: string,
+  ): void {
+    for (const item of items ?? []) {
+      if (map.has(item.id)) throw new Error(`duplicate ${kind} id ${item.id}`);
+      map.set(item.id, item);
+    }
+  }
+
+  load(m: ContentModule): void {
+    this.addAll(this.cards, m.cards, "card");
+    this.addAll(this.skills, m.skills, "skill");
+    this.addAll(this.characters, m.characters, "character");
+    this.addAll(this.modes, m.modes, "mode");
+    this.moduleVersions.push({ id: m.id, version: m.version });
+  }
+
+  validate(): void {
+    for (const c of this.characters.values())
+      for (const s of c.skills)
+        if (!this.skills.has(s))
+          throw new Error(`character ${c.id} references unknown skill ${s}`);
+  }
+
+  private get<T>(map: Map<string, T>, id: string, kind: string): T {
+    const v = map.get(id);
+    if (!v) throw new Error(`unknown ${kind} ${id}`);
+    return v;
+  }
+
+  card(id: string): CardDef {
+    return this.get(this.cards, id, "card");
+  }
+  skill(id: string): SkillDef {
+    return this.get(this.skills, id, "skill");
+  }
+  character(id: string): CharacterDef {
+    return this.get(this.characters, id, "character");
+  }
+  mode(id: string): ModeDef {
+    return this.get(this.modes, id, "mode");
+  }
+  allCards(): CardDef[] {
+    return [...this.cards.values()];
+  }
+  allSkills(): SkillDef[] {
+    return [...this.skills.values()];
+  }
+}
+
+export function buildRegistry(modules: ContentModule[]): Registry {
+  const r = new Registry();
+  for (const m of modules) r.load(m);
+  r.validate();
+  return r;
+}
