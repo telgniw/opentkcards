@@ -4,6 +4,22 @@ export const fixtures: ContentModule = {
   id: "fx",
   version: "0.0.1",
   cards: [
+    {
+      id: "fx-draw2",
+      type: "basic",
+      copies: [{ suit: "heart", rank: 2 }, { suit: "heart", rank: 3 }],
+      targets: { count: 0 },
+      resolve: (ctx) => ctx.draw(ctx.self, 2),
+    },
+    {
+      id: "fx-groupdraw",
+      type: "trick",
+      copies: [{ suit: "club", rank: 4 }],
+      targets: { count: 0 },
+      resolve: (ctx) => {
+        for (const p of ctx.alivePlayers()) ctx.draw(p, 1);
+      },
+    },
     // 24 blank cards so draw/discard/reshuffle have material to work with
     {
       id: "fx-blank",

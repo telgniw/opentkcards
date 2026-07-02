@@ -1,12 +1,43 @@
 import type { Game } from "./game.js";
 import type { PlayerId } from "./events.js";
 import type { QuestionOption } from "./questions.js";
+import { player } from "./state.js";
 
 export function enumeratePlayOptions(
   g: Game,
   self: PlayerId,
 ): QuestionOption[] {
   const options: QuestionOption[] = [];
+  const hand = player(g.state, self).hand;
+  for (const card of hand) {
+    const def = g.registry.card(card.defId);
+    if (def.playableWhen && !def.playableWhen(g.state, self)) continue;
+    if (def.targets.count === 0) {
+      options.push({
+        id: `play:${card.instanceId}`,
+        label: `card.${def.id}`,
+        action: { type: "play-card", card: card.instanceId, targets: [] },
+      });
+      continue;
+    }
+    for (const cand of g.state.players) {
+      if (!cand.alive || cand.id === self) continue;
+      if (
+        def.targets.filter &&
+        !def.targets.filter(g.state, self, cand.id)
+      )
+        continue;
+      options.push({
+        id: `play:${card.instanceId}:${cand.id}`,
+        label: `card.${def.id}`,
+        action: {
+          type: "play-card",
+          card: card.instanceId,
+          targets: [cand.id],
+        },
+      });
+    }
+  }
   options.push({ id: "pass", label: "opt.pass", action: { type: "pass" } });
   return options;
 }
