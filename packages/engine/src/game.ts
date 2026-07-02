@@ -1,0 +1,127 @@
+import { Frame, PUMP_ITERATION_CAP, STACK_DEPTH_CAP } from "./frames.js";
+import type { GameEvent, PlayerId } from "./events.js";
+import type { Command, Question } from "./questions.js";
+import type { CommandError } from "./errors.js";
+import type { Registry } from "./content.js";
+import { applyEvent, checkInvariants, type GameState } from "./state.js";
+
+export type SubmitResult =
+  | { ok: true; events: GameEvent[]; pending: Question | null }
+  | { ok: false; error: CommandError };
+
+export class Game {
+  readonly eventLog: GameEvent[] = [];
+  private stack: Frame[] = [];
+  private pendingQ: { frame: Frame; question: Question } | null = null;
+  private questionCounter = 0;
+  private expectedCards: Set<number> | null = null;
+  checkInvariantsOnEmit = true;
+
+  private constructor(
+    readonly state: GameState,
+    readonly registry: Registry,
+    readonly modeId: string = "",
+  ) {}
+
+  static forTest(state: GameState, registry: Registry, modeId = ""): Game {
+    return new Game(state, registry, modeId);
+  }
+
+  get pending(): Question | null {
+    return this.pendingQ?.question ?? null;
+  }
+  get finished(): boolean {
+    return this.state.finished;
+  }
+  get winners(): readonly PlayerId[] {
+    return this.state.winners;
+  }
+
+  _emit(e: GameEvent): void {
+    applyEvent(this.state, e);
+    this.eventLog.push(e);
+    if (this.checkInvariantsOnEmit)
+      checkInvariants(this.state, this.expectedCards ?? undefined);
+  }
+
+  _setExpectedCards(ids: Set<number>): void {
+    this.expectedCards = ids;
+  }
+
+  _push(f: Frame): void {
+    if (this.stack.length >= STACK_DEPTH_CAP)
+      throw new Error("invariant: resolution stack depth cap exceeded");
+    this.stack.push(f);
+  }
+
+  _pop(f: Frame): void {
+    const top = this.stack[this.stack.length - 1];
+    if (top !== f) throw new Error("invariant: pop of non-top frame");
+    this.stack.pop();
+  }
+
+  _top(): Frame | undefined {
+    return this.stack[this.stack.length - 1];
+  }
+
+  _nextQuestionId(): string {
+    return `q${++this.questionCounter}`;
+  }
+
+  _ask(frame: Frame, question: Question): void {
+    if (this.pendingQ) throw new Error("invariant: question already pending");
+    if (question.options.length === 0)
+      throw new Error("invariant: question with no options");
+    this.pendingQ = { frame, question };
+    this._emit({ t: "question-asked", question });
+  }
+
+  _pump(): void {
+    let iterations = 0;
+    while (!this.pendingQ && !this.finished && this.stack.length > 0) {
+      if (++iterations > PUMP_ITERATION_CAP)
+        throw new Error("invariant: pump iteration cap exceeded");
+      this._top()!.proceed(this);
+    }
+    if (this.finished) {
+      this.stack = [];
+      this.pendingQ = null;
+    }
+  }
+
+  submit(cmd: Command): SubmitResult {
+    if (this.finished)
+      return err("game-finished", "the game is over");
+    if (!this.pendingQ || this.pendingQ.question.id !== cmd.questionId)
+      return err("unknown-question", `no pending question ${cmd.questionId}`);
+    const q = this.pendingQ.question;
+    if (q.to !== cmd.player)
+      return err("not-awaiting-you", `awaiting ${q.to}`);
+    const opt = q.options.find((o) => o.id === cmd.optionId);
+    if (!opt) return err("unknown-option", `no option ${cmd.optionId}`);
+
+    const startIdx = this.eventLog.length;
+    const frame = this.pendingQ.frame;
+    this.pendingQ = null;
+    this._emit({
+      t: "answered",
+      player: cmd.player,
+      questionId: q.id,
+      optionId: opt.id,
+    });
+    frame.proceed(this, opt.action);
+    this._pump();
+    return {
+      ok: true,
+      events: this.eventLog.slice(startIdx),
+      pending: this.pending,
+    };
+  }
+}
+
+function err(
+  code: CommandError["code"],
+  message: string,
+): { ok: false; error: CommandError } {
+  return { ok: false, error: { code, message } };
+}
