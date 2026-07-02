@@ -1,7 +1,7 @@
 import type { CardInstance, PlayerId, ZoneRef } from "./events.js";
 import type { Game } from "./game.js";
 import { player } from "./state.js";
-import { rngInt } from "./rng.js";
+import { shuffle } from "./rng.js";
 import { seatDistance } from "./distance.js";
 import { PlayLoopFrame } from "./play.js";
 import { DiscardToLimitFrame } from "./turn.js";
@@ -88,17 +88,11 @@ export function drawCards(g: Game, id: PlayerId, n: number): void {
       });
       // In-place ordering shuffle: sanctioned non-event mutation. Card
       // identity/conservation is untouched; determinism comes from state.rng.
-      const arr = g.state.draw;
-      for (let k = arr.length - 1; k > 0; k--) {
-        const j = rngInt(g.state.rng, k + 1);
-        const tmp = arr[k]!;
-        arr[k] = arr[j]!;
-        arr[j] = tmp;
-      }
+      shuffle(g.state.rng, g.state.draw);
       g._emit({ t: "deck-reshuffled", count: ids.length });
     }
-    const top = g.state.draw[g.state.draw.length - 1];
-    if (!top) return; // discard was empty too
+    // draw is non-empty here: either it already was, or the reshuffle refilled it
+    const top = g.state.draw[g.state.draw.length - 1]!;
     g._emit({
       t: "cards-moved",
       cards: [top.instanceId],

@@ -17,6 +17,7 @@ export class PlayLoopFrame extends Frame {
       if (answer.type === "play-card") {
         throw new Error("not implemented until task 7");
       }
+      throw new Error("unexpected answer type in play loop");
     }
     g._ask(this, {
       id: g._nextQuestionId(),

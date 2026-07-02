@@ -17,13 +17,17 @@ export class TurnDirector extends Frame {
     if (this.phaseIdx >= this.mode.phases.length || this.seatIdx < 0) {
       // advance to next alive player's turn
       const n = g.state.players.length;
+      let found = false;
       for (let step = 1; step <= n; step++) {
         const idx = (this.seatIdx + step + n) % n; // seatIdx starts at -1: first turn is seat 0
         if (g.state.players[idx]!.alive) {
           this.seatIdx = idx;
+          found = true;
           break;
         }
       }
+      // the mode must end the game before all players are dead
+      if (!found) throw new Error("invariant: no alive player to advance to");
       this.phaseIdx = 0;
       g._emit({ t: "turn-started", player: g.state.players[this.seatIdx]!.id });
       return;

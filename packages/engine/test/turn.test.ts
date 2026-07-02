@@ -51,8 +51,8 @@ describe("game setup and turn flow", () => {
   });
 
   it("same seed and commands give identical event logs", () => {
-    const run = () => {
-      const g = newGame(11);
+    const run = (seed: number) => {
+      const g = newGame(seed);
       for (let i = 0; i < 30 && g.pending; i++) {
         const q = g.pending;
         const pass = q.options.find((o) => o.action.type === "pass");
@@ -64,6 +64,25 @@ describe("game setup and turn flow", () => {
       }
       return JSON.stringify(g.eventLog);
     };
-    expect(run()).toBe(run());
+    expect(run(11)).toBe(run(11));
+    expect(run(11)).not.toBe(run(12)); // the seed is load-bearing
+  });
+
+  it("turn order wraps around the ring", () => {
+    const g = newGame();
+    const passTurn = (p: string) => {
+      const q = g.pending!;
+      const pass = q.options.find((o) => o.action.type === "pass")!;
+      g.submit({ player: p, questionId: q.id, optionId: pass.id });
+      while (g.pending?.kind === "discard-to-limit") {
+        const dq = g.pending;
+        g.submit({ player: dq.to, questionId: dq.id, optionId: dq.options[0]!.id });
+      }
+    };
+    passTurn("p1");
+    passTurn("p2");
+    passTurn("p3");
+    expect(g.pending?.to).toBe("p1");
+    expect(g.eventLog.filter((e) => e.t === "turn-started")).toHaveLength(4);
   });
 });
