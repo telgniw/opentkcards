@@ -127,4 +127,41 @@ describe("response windows", () => {
     expect(nullifiesPlayed).toBe(1);
     expect(g.state.players.find((p) => p.id === target)!.hp).toBe(4); // voided
   });
+
+  it("a responder with no matching card still gets a pass-only window", () => {
+    const zapAtShieldless = (g: Game) =>
+      g.pending!.options.find(
+        (o) =>
+          o.action.type === "play-card" &&
+          g.viewFor("p1").yourHand.find(
+            (c) =>
+              o.action.type === "play-card" && c.instanceId === o.action.card,
+          )?.defId === "fx-zap" &&
+          !holds(g, o.action.targets[0]!, "fx-shield"),
+      );
+    const g = gameWhere((g) => holds(g, "p1", "fx-zap") && !!zapAtShieldless(g));
+    const opt = zapAtShieldless(g)!;
+    const target = (opt.action as { targets: string[] }).targets[0]!;
+    g.submit({ player: "p1", questionId: g.pending!.id, optionId: opt.id });
+    const q = g.pending!;
+    // information hygiene: non-holders are asked too, with pass as the only
+    // option — being asked must not prove you hold a response card
+    expect(q.kind).toBe("response-window");
+    expect(q.to).toBe(target);
+    expect(q.options).toHaveLength(1);
+    expect(q.options[0]!.action.type).toBe("pass");
+  });
+
+  it("chooseOption asks once and routes the chosen value", () => {
+    const g = gameWhere((g) => holds(g, "p1", "fx-pick"));
+    const before = g.viewFor("p1").yourHand.length;
+    playFromHand(g, "p1", "fx-pick");
+    const q = g.pending!;
+    expect(q.kind).toBe("choose");
+    expect(q.to).toBe("p1");
+    const two = q.options.find((o) => o.id === "draw2")!;
+    g.submit({ player: "p1", questionId: q.id, optionId: two.id });
+    expect(g.viewFor("p1").yourHand.length).toBe(before + 1); // -1 played, +2 drawn
+    expect(g.pending?.kind).toBe("play-phase-action");
+  });
 });

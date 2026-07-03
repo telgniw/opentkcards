@@ -29,6 +29,22 @@ export const fixtures: ContentModule = {
       resolve: (ctx, targets) => ctx.draw(targets[0]!, 1),
     },
     {
+      id: "fx-pick", // exercises ctx.chooseOption / ChooseFrame
+      type: "basic",
+      copies: [{ suit: "heart", rank: 4 }],
+      targets: { count: 0 },
+      resolve: (ctx) =>
+        ctx.chooseOption(
+          ctx.self,
+          "q.pick-draw",
+          [
+            { id: "draw1", label: "opt.draw1" },
+            { id: "draw2", label: "opt.draw2" },
+          ],
+          (id) => ctx.draw(ctx.self, id === "draw2" ? 2 : 1),
+        ),
+    },
+    {
       id: "fx-zap",
       type: "basic",
       copies: [{ suit: "spade", rank: 5 }, { suit: "spade", rank: 6 }],
@@ -122,6 +138,9 @@ function negatable(ctx: EffectContext, effect: () => void): void {
 // Each played negation swaps the two outcomes: the nested window now guards
 // the negation itself, so its "all declined" means the negation stands.
 // Odd negation count voids the effect, even count restores it.
+// Stack note: each nesting level holds its spent window on the stack until
+// the chain unwinds, so peak depth grows with chain length — size deep
+// cancel wars against STACK_DEPTH_CAP (64).
 function contested(
   ctx: EffectContext,
   resolve: () => void,
