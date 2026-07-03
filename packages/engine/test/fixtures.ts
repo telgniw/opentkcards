@@ -123,11 +123,21 @@ export const fixtures: ContentModule = {
       when: (ctx) => ctx.playedCard !== undefined,
       effect: (ctx) => ctx.draw(ctx.owner, 1),
     },
+    {
+      id: "fx-legacy", // forced deathrattle: every other player draws 1
+      at: "on-death",
+      forced: true,
+      when: (ctx) => ctx.dying !== undefined && ctx.dying.player === ctx.owner,
+      effect: (ctx) => {
+        for (const p of ctx.alivePlayers()) ctx.draw(p, 1);
+      },
+    },
   ],
   characters: [
     { id: "fx-vanilla", maxHp: 4, skills: [] },
     { id: "fx-bear", maxHp: 4, skills: ["fx-tough"] },
     { id: "fx-owl", maxHp: 3, skills: ["fx-alert"] },
+    { id: "fx-martyr", maxHp: 3, skills: ["fx-legacy"] },
   ],
   modes: [
     {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
 import { DamageFrame } from "../src/damage.js";
+import { fireTriggers } from "../src/triggers.js";
 import { bareGame } from "./helpers.js";
 import { fixtures } from "./fixtures.js";
 
@@ -37,8 +38,8 @@ describe("triggers", () => {
     // p1 plays any playable card; after-card-played should ask p2 (fx-alert)
     const q = g.pending!;
     const play = q.options.find((o) => o.action.type === "play-card");
-    if (!play) return; // extremely unlucky hand of pure filler: other seeds cover it in sim
-    g.submit({ player: "p1", questionId: q.id, optionId: play.id });
+    expect(play).toBeDefined(); // fail loudly instead of passing vacuously
+    g.submit({ player: "p1", questionId: q.id, optionId: play!.id });
     // drain any response windows or choose questions the card opened
     while (
       g.pending &&
@@ -65,14 +66,41 @@ describe("triggers", () => {
     expect(g.state.players[1]!.hand.length).toBe(before + 1);
   });
 
-  it("trigger order is deterministic: seat order from current actor", () => {
-    const run = () => {
-      const g = realGame(
-        { p1: "fx-owl", p2: "fx-owl", p3: "fx-vanilla" },
-        7,
-      );
-      return JSON.stringify(g.eventLog.filter((e) => e.t === "question-asked"));
-    };
-    expect(run()).toBe(run());
+  it("two skill-offers from one seam arrive in seat order; no is a no-op", () => {
+    const g = bareGame(["p1", "p2", "p3"], ["fx-owl", "fx-owl", "fx-vanilla"]);
+    fireTriggers(g, "after-card-played", {
+      playedCard: {
+        player: "p3",
+        card: { instanceId: 99, defId: "fx-blank", suit: "spade", rank: 1 },
+        targets: [],
+      },
+    });
+    g._pump();
+    expect(g.pending?.kind).toBe("skill-offer");
+    expect(g.pending?.to).toBe("p1"); // no turn yet: seat order from seat 0
+    const handBefore = g.state.players[0]!.hand.length;
+    g.submit({ player: "p1", questionId: g.pending!.id, optionId: "no" });
+    expect(g.state.players[0]!.hand.length).toBe(handBefore); // declined = no-op
+    expect(g.pending?.kind).toBe("skill-offer");
+    expect(g.pending?.to).toBe("p2"); // queue continues in seat order
+  });
+
+  it("the dying player's own on-death skill fires (deathrattle)", () => {
+    const g = bareGame(
+      ["p1", "p2", "p3"],
+      ["fx-vanilla", "fx-martyr", "fx-vanilla"],
+    );
+    for (let i = 1; i <= 4; i++)
+      g.state.draw.push({
+        instanceId: i,
+        defId: "fx-blank",
+        suit: "spade",
+        rank: i,
+      });
+    g._push(new DamageFrame("p1", "p2", 3)); // martyr maxHp 3: lethal
+    g._pump();
+    expect(g.state.players[1]!.alive).toBe(false);
+    expect(g.state.players[0]!.hand).toHaveLength(1); // parting gift
+    expect(g.state.players[2]!.hand).toHaveLength(1);
   });
 });

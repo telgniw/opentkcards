@@ -21,13 +21,19 @@ export type TriggerData = Partial<
 >;
 
 export function fireTriggers(g: Game, at: TimingPoint, data: TriggerData): void {
+  // Ordering is replay-critical: seat order starting from the turn's active
+  // player (before the first turn: seat 0 — arbitrary but deterministic);
+  // one character's skills fire in their skills-array order.
   const actor = g.state.turn?.active ?? g.state.players[0]!.id;
   const start = g.state.players.findIndex((p) => p.id === actor);
   const n = g.state.players.length;
   const eligible: { owner: PlayerId; skillId: string }[] = [];
   for (let k = 0; k < n; k++) {
     const p = g.state.players[(start + k) % n]!;
-    if (!p.alive) continue;
+    // the dying player's own deathrattle still fires on the on-death seam
+    // (death is already announced; their cards are discarded after the seam)
+    const dyingSelf = at === "on-death" && data.dying?.player === p.id;
+    if (!p.alive && !dyingSelf) continue;
     for (const skillId of g.registry.character(p.character.id).skills) {
       const skill = g.registry.skill(skillId);
       if (skill.at !== at) continue;
@@ -61,7 +67,9 @@ class TriggerQueueFrame extends Frame {
     }
     while (this.idx < this.queue.length) {
       const item = this.queue[this.idx]!;
-      if (!player(g.state, item.owner).alive) {
+      const dyingSelf =
+        this.at === "on-death" && this.data.dying?.player === item.owner;
+      if (!player(g.state, item.owner).alive && !dyingSelf) {
         this.idx++;
         continue;
       }
