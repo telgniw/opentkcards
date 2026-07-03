@@ -20,6 +20,13 @@ export const fixtures: ContentModule = {
         for (const p of ctx.alivePlayers()) ctx.draw(p, 1);
       },
     },
+    {
+      id: "fx-gift", // exercises the single-target enumeration/threading path
+      type: "basic",
+      copies: [{ suit: "diamond", rank: 5 }],
+      targets: { count: 1 },
+      resolve: (ctx, targets) => ctx.draw(targets[0]!, 1),
+    },
     // 24 blank cards so draw/discard/reshuffle have material to work with
     {
       id: "fx-blank",

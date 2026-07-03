@@ -1,7 +1,7 @@
 import { Frame } from "./frames.js";
 import type { Game } from "./game.js";
 import type { ChosenAction } from "./questions.js";
-import type { PlayerId } from "./events.js";
+import type { CardInstance, PlayerId } from "./events.js";
 import { enumeratePlayOptions } from "./enumerate.js";
 import { makeEffectContext } from "./ctx.js";
 import { fireTriggers } from "./triggers.js";
@@ -35,6 +35,9 @@ export class PlayLoopFrame extends Frame {
 
 export class CardPlayFrame extends Frame {
   private stage: "start" | "resolve" | "finish" = "start";
+  // captured once at start: CardInstance identity survives zone moves, so
+  // trigger payloads stay valid wherever resolve/triggers relocate the card
+  private inst: CardInstance | null = null;
   constructor(
     private player_: PlayerId,
     private card: number,
@@ -49,6 +52,7 @@ export class CardPlayFrame extends Frame {
         (c) => c.instanceId === this.card,
       );
       if (!inst) throw new Error("invariant: played card not in hand");
+      this.inst = inst;
       g._emit({
         t: "cards-moved",
         cards: [this.card],
@@ -69,13 +73,17 @@ export class CardPlayFrame extends Frame {
     }
     if (this.stage === "resolve") {
       this.stage = "finish";
-      const inst = g.state.resolution.find((c) => c.instanceId === this.card)!;
-      const def = g.registry.card(inst.defId);
-      def.resolve(makeEffectContext(g, this.player_), this.targets, inst);
+      // a before-card-played trigger may have cancelled the card by moving it
+      // out of resolution; skip the effect in that case
+      if (g.state.resolution.some((c) => c.instanceId === this.card)) {
+        const def = g.registry.card(this.inst!.defId);
+        def.resolve(makeEffectContext(g, this.player_), this.targets, this.inst!);
+      }
       return;
     }
-    const inst = g.state.resolution.find((c) => c.instanceId === this.card);
-    if (inst)
+    // discard only if the card is still mid-resolution (equipment/delayed
+    // cards will have moved themselves to their destination zone)
+    if (g.state.resolution.some((c) => c.instanceId === this.card))
       g._emit({
         t: "cards-moved",
         cards: [this.card],
@@ -88,7 +96,7 @@ export class CardPlayFrame extends Frame {
     fireTriggers(g, "after-card-played", {
       playedCard: {
         player: this.player_,
-        card: inst ?? g.state.discard.find((c) => c.instanceId === this.card)!,
+        card: this.inst!,
         targets: this.targets,
       },
     });

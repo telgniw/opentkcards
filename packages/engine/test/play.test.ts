@@ -86,4 +86,45 @@ describe("card play", () => {
     expect(g.state.discard.some((c) => c.instanceId === cardId)).toBe(true);
     expect(g.state.resolution).toHaveLength(0);
   });
+
+  it("single-target cards enumerate one option per candidate and thread the target", () => {
+    const g = gameWhereP1Holds("fx-gift");
+    const opts = g.pending!.options.filter(
+      (o) =>
+        o.action.type === "play-card" &&
+        g.viewFor("p1").yourHand.find(
+          (c) => o.action.type === "play-card" && c.instanceId === o.action.card,
+        )?.defId === "fx-gift",
+    );
+    const targets = opts
+      .map((o) => (o.action as { targets: string[] }).targets[0])
+      .sort();
+    expect(targets).toEqual(["p2", "p3"]);
+    const opt = opts.find(
+      (o) => (o.action as { targets: string[] }).targets[0] === "p3",
+    )!;
+    const before = g.viewFor("p3").yourHand.length;
+    g.submit({ player: "p1", questionId: g.pending!.id, optionId: opt.id });
+    expect(g.viewFor("p3").yourHand.length).toBe(before + 1);
+  });
+
+  it("two copies of the same card give two distinct options", () => {
+    for (let seed = 1; seed < 500; seed++) {
+      const g = newGame(seed);
+      const draw2Ids = g
+        .viewFor("p1")
+        .yourHand.filter((c) => c.defId === "fx-draw2")
+        .map((c) => c.instanceId);
+      if (draw2Ids.length < 2) continue;
+      const optIds = g.pending!.options
+        .filter(
+          (o) => o.action.type === "play-card" && draw2Ids.includes(o.action.card),
+        )
+        .map((o) => o.id);
+      expect(optIds).toHaveLength(2);
+      expect(new Set(optIds).size).toBe(2);
+      return;
+    }
+    throw new Error("no seed under 500 gives p1 both fx-draw2 copies");
+  });
 });
