@@ -9,11 +9,11 @@ import { guardContent } from "./errors.js";
 export class ResponseWindowFrame extends Frame {
   private idx = 0;
   private done = false;
-  // source: content id that opened the window; throws inside its accept
+  // contentId: content id that opened the window; throws inside its accept
   // filter and callbacks are attributed to it
   constructor(
     private opts: ResponseWindowOptions,
-    private source: string,
+    private contentId: string,
   ) {
     super();
   }
@@ -38,7 +38,7 @@ export class ResponseWindowFrame extends Frame {
         });
         this.done = true;
         // may push frames above us
-        guardContent(this.source, "response-callback", () =>
+        guardContent(this.contentId, "response-callback", () =>
           this.opts.onPlayed(responder, card),
         );
         return;
@@ -55,7 +55,7 @@ export class ResponseWindowFrame extends Frame {
         this.idx++;
         continue;
       }
-      const playable = guardContent(this.source, "response-accept", () =>
+      const playable = guardContent(this.contentId, "response-accept", () =>
         p.hand.filter(this.opts.accept),
       );
       g._ask(this, {
@@ -76,7 +76,7 @@ export class ResponseWindowFrame extends Frame {
     }
     this.done = true;
     // may push frames above us
-    guardContent(this.source, "response-callback", () =>
+    guardContent(this.contentId, "response-callback", () =>
       this.opts.onAllDeclined(),
     );
   }
@@ -89,14 +89,14 @@ export class ChooseFrame extends Frame {
     private prompt: string,
     private choices: { id: string; label: string }[],
     private onChosen: (id: string) => void,
-    private source: string,
+    private contentId: string,
   ) {
     super();
   }
   proceed(g: Game, answer?: ChosenAction): void {
     if (answer && answer.type === "choose") {
       g._pop(this);
-      guardContent(this.source, "choose-callback", () =>
+      guardContent(this.contentId, "choose-callback", () =>
         this.onChosen(answer.value),
       );
       return;

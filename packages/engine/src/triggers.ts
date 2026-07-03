@@ -54,8 +54,8 @@ class TriggerQueueFrame extends Frame {
     super();
   }
 
-  private ctxFor(g: Game, owner: PlayerId, sourceId: string): TriggerContext {
-    return { ...makeEffectContext(g, owner, sourceId), owner, ...this.data };
+  private ctxFor(g: Game, owner: PlayerId, contentId: string): TriggerContext {
+    return { ...makeEffectContext(g, owner, contentId), owner, ...this.data };
   }
 
   proceed(g: Game, answer?: ChosenAction): void {

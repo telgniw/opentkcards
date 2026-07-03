@@ -61,13 +61,14 @@ export interface PhaseContext extends EffectContext {
   enforceHandLimit(player: PlayerId, limit: number): void;
 }
 
-// source: the content id (card/skill/mode) whose code receives this context;
-// deferred frames (response windows, choices) carry it so a throw inside
-// their callbacks is attributed to the registering content, not the engine.
+// contentId: the content id (card/skill/mode) whose code receives this
+// context; deferred frames (response windows, choices) carry it so a throw
+// inside their callbacks is attributed to the registering content, not the
+// engine.
 export function makeEffectContext(
   g: Game,
   self: PlayerId,
-  source: string,
+  contentId: string,
 ): EffectContext {
   return {
     self,
@@ -81,19 +82,20 @@ export function makeEffectContext(
       g._push(new DamageFrame(source ?? self, target, amount)),
     moveCards: (cards, from, to, reason) =>
       g._emit({ t: "cards-moved", cards, from, to, reason }),
-    openResponseWindow: (opts) => g._push(new ResponseWindowFrame(opts, source)),
+    openResponseWindow: (opts) =>
+      g._push(new ResponseWindowFrame(opts, contentId)),
     chooseOption: (id, prompt, choices, onChosen) =>
-      g._push(new ChooseFrame(id, prompt, choices, onChosen, source)),
+      g._push(new ChooseFrame(id, prompt, choices, onChosen, contentId)),
   };
 }
 
 export function makePhaseContext(
   g: Game,
   self: PlayerId,
-  source: string,
+  contentId: string,
 ): PhaseContext {
   return {
-    ...makeEffectContext(g, self, source),
+    ...makeEffectContext(g, self, contentId),
     playLoop: (id) => g._push(new PlayLoopFrame(id)),
     enforceHandLimit: (id, limit) => g._push(new DiscardToLimitFrame(id, limit)),
   };
