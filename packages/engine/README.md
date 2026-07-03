@@ -67,11 +67,13 @@ structurally unrepresentable, not merely rejected after the fact.
 
 ### Events and replay
 
-All state mutation flows through a single path: applying an event to
-the game state. A seed plus the full command sequence reproduces the
-event log bit-for-bit, so a game is fully described by its config and
-its commands. That pair is the replay artifact — enough to reconstruct
-and re-verify any game after the fact.
+All state mutation flows through a single path — applying an event to
+the game state — with two narrow determinism-preserving carve-outs:
+mode setup during game creation and the in-place reshuffle ordering.
+A seed plus the full command sequence reproduces the event log
+bit-for-bit, so a game is fully described by its config and its
+commands. That pair is the replay artifact — enough to reconstruct and
+re-verify any game after the fact.
 
 ### Resolution stack and response windows
 
@@ -115,6 +117,11 @@ Four shapes define a content module, mirroring `src/content.ts`:
 - CharacterDef: id, maxHp, skills (a list of skill ids).
 - ModeDef: id, seats (min/max), phases (a PhaseDef list), setup (runs
   once before the event log starts), onDeath (decides winners).
+
+Effect code (resolve, effect) mutates only through the ctx facade. The
+hooks that receive raw state (playableWhen, targets.filter, onDeath)
+are read-only: mutating there silently breaks determinism. Only a
+mode's setup may mutate state directly.
 
 ## Determinism contract
 
