@@ -129,7 +129,10 @@ export const fixtures: ContentModule = {
       forced: true,
       when: (ctx) => ctx.dying !== undefined && ctx.dying.player === ctx.owner,
       effect: (ctx) => {
-        for (const p of ctx.alivePlayers()) ctx.draw(p, 1);
+        // zones are intact during the on-death seam (cleanup runs after);
+        // the gift only happens if the owner still holds a card, pinning that
+        const parting = ctx.handOf(ctx.owner).length;
+        for (const p of ctx.alivePlayers()) ctx.draw(p, parting > 0 ? 1 : 0);
       },
     },
   ],

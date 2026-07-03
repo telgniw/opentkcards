@@ -85,7 +85,7 @@ describe("triggers", () => {
     expect(g.pending?.to).toBe("p2"); // queue continues in seat order
   });
 
-  it("the dying player's own on-death skill fires (deathrattle)", () => {
+  it("deathrattle fires with the owner's zones intact; cleanup runs after", () => {
     const g = bareGame(
       ["p1", "p2", "p3"],
       ["fx-vanilla", "fx-martyr", "fx-vanilla"],
@@ -97,10 +97,20 @@ describe("triggers", () => {
         suit: "spade",
         rank: i,
       });
+    // the martyr holds a card: fx-legacy's gift is conditional on seeing it
+    g.state.players[1]!.hand.push({
+      instanceId: 99,
+      defId: "fx-blank",
+      suit: "heart",
+      rank: 1,
+    });
     g._push(new DamageFrame("p1", "p2", 3)); // martyr maxHp 3: lethal
     g._pump();
     expect(g.state.players[1]!.alive).toBe(false);
     expect(g.state.players[0]!.hand).toHaveLength(1); // parting gift
     expect(g.state.players[2]!.hand).toHaveLength(1);
+    // cleanup still happened, after the seam
+    expect(g.state.players[1]!.hand).toHaveLength(0);
+    expect(g.state.discard.some((c) => c.instanceId === 99)).toBe(true);
   });
 });

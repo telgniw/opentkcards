@@ -58,19 +58,33 @@ export class DamageFrame extends Frame {
 function handleDeath(g: Game, dead: PlayerId): void {
   const p = player(g.state, dead);
   g._emit({ t: "player-died", player: dead, role: p.role?.id ?? null });
+  // The cleanup frame is pushed FIRST so the on-death trigger queue lands
+  // above it: deathrattles run with the dying player's zones intact, then
+  // cleanup discards them and the mode delivers its verdict.
+  g._push(new DeathCleanupFrame(dead));
   fireTriggers(g, "on-death", { dying: { player: dead } });
-  for (const zone of ["hand", "equipment", "delayed"] as const) {
-    const cards = p[zone].map((c) => c.instanceId);
-    if (cards.length > 0)
-      g._emit({
-        t: "cards-moved",
-        cards,
-        from: { zone, owner: dead },
-        to: { zone: "discard" },
-        reason: "death",
-      });
+}
+
+class DeathCleanupFrame extends Frame {
+  constructor(private dead: PlayerId) {
+    super();
   }
-  const result = g.registry.mode(g.modeId).onDeath(g.state, dead);
-  if (result)
-    g._emit({ t: "game-ended", winners: result.winners, reason: "mode" });
+  proceed(g: Game): void {
+    g._pop(this);
+    const p = player(g.state, this.dead);
+    for (const zone of ["hand", "equipment", "delayed"] as const) {
+      const cards = p[zone].map((c) => c.instanceId);
+      if (cards.length > 0)
+        g._emit({
+          t: "cards-moved",
+          cards,
+          from: { zone, owner: this.dead },
+          to: { zone: "discard" },
+          reason: "death",
+        });
+    }
+    const result = g.registry.mode(g.modeId).onDeath(g.state, this.dead);
+    if (result)
+      g._emit({ t: "game-ended", winners: result.winners, reason: "mode" });
+  }
 }
