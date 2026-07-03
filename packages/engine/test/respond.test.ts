@@ -103,4 +103,28 @@ describe("response windows", () => {
     // even number of negations: hex resolves, target lost 1 hp
     expect(g.state.players.find((p) => p.id === target)!.hp).toBe(3);
   });
+
+  it("a single negation voids the effect (odd count)", () => {
+    const g = gameWhere(
+      (g) =>
+        holds(g, "p1", "fx-hex") &&
+        (holds(g, "p2", "fx-nullify") || holds(g, "p3", "fx-nullify")),
+    );
+    playFromHand(g, "p1", "fx-hex");
+    const played = g.eventLog.filter((e) => e.t === "card-played").at(-1)!;
+    const target = played.targets[0]!;
+    let nullifiesPlayed = 0;
+    while (g.pending?.kind === "response-window") {
+      const q = g.pending;
+      const play = q.options.find((o) => o.action.type === "respond-card");
+      if (play && nullifiesPlayed < 1) {
+        g.submit({ player: q.to, questionId: q.id, optionId: play.id });
+        nullifiesPlayed++;
+      } else {
+        answer(g, (o) => o.action.type === "pass");
+      }
+    }
+    expect(nullifiesPlayed).toBe(1);
+    expect(g.state.players.find((p) => p.id === target)!.hp).toBe(4); // voided
+  });
 });

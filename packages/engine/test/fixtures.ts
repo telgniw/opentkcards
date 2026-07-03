@@ -116,13 +116,22 @@ export const fixtures: ContentModule = {
 };
 
 function negatable(ctx: EffectContext, effect: () => void): void {
+  contested(ctx, effect, () => {});
+}
+
+// Each played negation swaps the two outcomes: the nested window now guards
+// the negation itself, so its "all declined" means the negation stands.
+// Odd negation count voids the effect, even count restores it.
+function contested(
+  ctx: EffectContext,
+  resolve: () => void,
+  negated: () => void,
+): void {
   ctx.openResponseWindow({
     responders: ctx.alivePlayers(),
     accept: (c) => c.defId === "fx-nullify",
     prompt: "q.respond-nullify",
-    // negation played: open a window against THAT negation; if it is
-    // itself negated, the original effect happens after all.
-    onPlayed: () => negatable(ctx, effect),
-    onAllDeclined: effect,
+    onPlayed: () => contested(ctx, negated, resolve),
+    onAllDeclined: resolve,
   });
 }
