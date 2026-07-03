@@ -90,6 +90,22 @@ export const fixtures: ContentModule = {
         negatable(ctx, () => ctx.dealDamage(target, 1));
       },
     },
+    {
+      // Finisher (added when the Task 14 scale sweep found 5-8 player games
+      // unwinnable: every other source deals exactly 1, which fx-tough zeroes,
+      // making bears immortal — and total throughput was too low to end big
+      // tables under the turn cap). 3 damage: bears take 2, games converge.
+      id: "fx-bolt",
+      type: "basic",
+      copies: [
+        { suit: "spade", rank: 7 },
+        { suit: "spade", rank: 8 },
+        { suit: "heart", rank: 7 },
+        { suit: "heart", rank: 8 },
+      ],
+      targets: { count: 1 },
+      resolve: (ctx, targets) => ctx.dealDamage(targets[0]!, 3),
+    },
     // 24 blank cards so draw/discard/reshuffle have material to work with
     {
       id: "fx-blank",

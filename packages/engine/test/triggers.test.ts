@@ -37,7 +37,11 @@ describe("triggers", () => {
     const g = realGame({ p1: "fx-vanilla", p2: "fx-owl", p3: "fx-vanilla" });
     // p1 plays any playable card; after-card-played should ask p2 (fx-alert)
     const q = g.pending!;
-    const play = q.options.find((o) => o.action.type === "play-card");
+    // avoid options targeting p2: killing the owl would remove the very
+    // skill-offer this test asserts (fx-bolt made that reachable at seed 1)
+    const play = q.options.find(
+      (o) => o.action.type === "play-card" && !o.action.targets.includes("p2"),
+    );
     expect(play).toBeDefined(); // fail loudly instead of passing vacuously
     g.submit({ player: "p1", questionId: q.id, optionId: play!.id });
     // drain any response windows or choose questions the card opened
