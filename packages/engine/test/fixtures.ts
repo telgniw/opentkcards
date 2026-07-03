@@ -103,7 +103,32 @@ export const fixtures: ContentModule = {
       resolve: () => {},
     },
   ],
-  characters: [{ id: "fx-vanilla", maxHp: 4, skills: [] }],
+  skills: [
+    {
+      id: "fx-tough", // forced: incoming damage reduced by 1
+      at: "before-damage-applied",
+      forced: true,
+      when: (ctx) =>
+        ctx.damage !== undefined &&
+        ctx.damage.target === ctx.owner &&
+        ctx.damage.amount > 0,
+      effect: (ctx) => {
+        ctx.damage!.amount -= 1;
+      },
+    },
+    {
+      id: "fx-alert", // optional: when any card is played, owner may draw 1
+      at: "after-card-played",
+      forced: false,
+      when: (ctx) => ctx.playedCard !== undefined,
+      effect: (ctx) => ctx.draw(ctx.owner, 1),
+    },
+  ],
+  characters: [
+    { id: "fx-vanilla", maxHp: 4, skills: [] },
+    { id: "fx-bear", maxHp: 4, skills: ["fx-tough"] },
+    { id: "fx-owl", maxHp: 3, skills: ["fx-alert"] },
+  ],
   modes: [
     {
       id: "fx-mode",

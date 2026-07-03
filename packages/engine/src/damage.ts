@@ -1,6 +1,7 @@
 import { Frame } from "./frames.js";
 import type { Game } from "./game.js";
 import type { PlayerId } from "./events.js";
+import type { DamagePayload } from "./ctx.js";
 import { fireTriggers } from "./triggers.js";
 import { player } from "./state.js";
 
@@ -10,12 +11,7 @@ export class DamageFrame extends Frame {
   // reference and may modify amount/target (the modification window). The
   // apply stage re-reads it, and sets `applied` iff damage actually landed —
   // after-damage skills use that to tell landed damage from a no-op frame.
-  readonly damage: {
-    source: PlayerId | null;
-    target: PlayerId;
-    amount: number;
-    applied: boolean;
-  };
+  readonly damage: DamagePayload;
   constructor(source: PlayerId | null, target: PlayerId, amount: number) {
     super();
     this.damage = { source, target, amount, applied: false };

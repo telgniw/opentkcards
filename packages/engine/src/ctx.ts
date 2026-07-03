@@ -34,15 +34,24 @@ export interface ResponseWindowOptions {
   onAllDeclined: () => void;
 }
 
+export interface DamagePayload {
+  source: PlayerId | null;
+  target: PlayerId;
+  amount: number; // mutable in before-damage-applied triggers
+  applied: boolean; // true iff damage actually landed (after-damage seam)
+}
+
 export interface TriggerContext extends EffectContext {
   owner: PlayerId; // owner of the triggering skill
-  damage?: {
-    source: PlayerId | null;
-    target: PlayerId;
-    amount: number; // mutable in before-damage-applied triggers
-    applied: boolean; // true iff damage actually landed (after-damage seam)
+  damage?: DamagePayload;
+  playedCard?: {
+    player: PlayerId;
+    card: CardInstance;
+    targets: PlayerId[];
+    // set on after-card-played when a before-card-played trigger cancelled
+    // the card (moved it out of resolution before it resolved)
+    cancelled?: boolean;
   };
-  playedCard?: { player: PlayerId; card: CardInstance; targets: PlayerId[] };
   phase?: { player: PlayerId; phase: string };
   dying?: { player: PlayerId };
 }

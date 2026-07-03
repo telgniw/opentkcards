@@ -43,6 +43,7 @@ export class CardPlayFrame extends Frame {
   // captured once at start: CardInstance identity survives zone moves, so
   // trigger payloads stay valid wherever resolve/triggers relocate the card
   private inst: CardInstance | null = null;
+  private cancelled = false;
   constructor(
     private player_: PlayerId,
     private card: number,
@@ -83,6 +84,8 @@ export class CardPlayFrame extends Frame {
       if (g.state.resolution.some((c) => c.instanceId === this.card)) {
         const def = g.registry.card(this.inst!.defId);
         def.resolve(makeEffectContext(g, this.player_), this.targets, this.inst!);
+      } else {
+        this.cancelled = true; // a before-card-played trigger cancelled it
       }
       return;
     }
@@ -103,6 +106,7 @@ export class CardPlayFrame extends Frame {
         player: this.player_,
         card: this.inst!,
         targets: this.targets,
+        cancelled: this.cancelled,
       },
     });
   }
