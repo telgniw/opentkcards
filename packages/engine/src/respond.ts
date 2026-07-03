@@ -1,27 +1,101 @@
 import { Frame } from "./frames.js";
 import type { Game } from "./game.js";
+import type { ChosenAction } from "./questions.js";
 import type { PlayerId } from "./events.js";
 import type { ResponseWindowOptions } from "./ctx.js";
+import { player } from "./state.js";
 
 export class ResponseWindowFrame extends Frame {
-  constructor(readonly opts: ResponseWindowOptions) {
+  private idx = 0;
+  private done = false;
+  constructor(private opts: ResponseWindowOptions) {
     super();
   }
-  proceed(_g: Game): void {
-    throw new Error("not implemented until task 8");
+
+  proceed(g: Game, answer?: ChosenAction): void {
+    if (this.done) {
+      g._pop(this);
+      return;
+    }
+    if (answer) {
+      if (answer.type === "respond-card") {
+        const responder = this.opts.responders[this.idx]!;
+        const card = player(g.state, responder).hand.find(
+          (c) => c.instanceId === answer.card,
+        )!;
+        g._emit({
+          t: "cards-moved",
+          cards: [card.instanceId],
+          from: { zone: "hand", owner: responder },
+          to: { zone: "discard" },
+          reason: "response",
+        });
+        this.done = true;
+        this.opts.onPlayed(responder, card); // may push frames above us
+        return;
+      }
+      this.idx++; // pass: move to next responder
+    }
+    // ask every alive responder in turn, whether or not they currently hold
+    // an accepted card — "declining" is a real choice, not just an artifact
+    // of an empty hand, so the window always surfaces (pass is always legal)
+    while (this.idx < this.opts.responders.length) {
+      const responder = this.opts.responders[this.idx]!;
+      const p = player(g.state, responder);
+      if (!p.alive) {
+        this.idx++;
+        continue;
+      }
+      const playable = p.hand.filter(this.opts.accept);
+      g._ask(this, {
+        id: g._nextQuestionId(),
+        to: responder,
+        kind: "response-window",
+        prompt: this.opts.prompt,
+        options: [
+          ...playable.map((c) => ({
+            id: `respond:${c.instanceId}`,
+            label: `card.${c.defId}`,
+            action: { type: "respond-card" as const, card: c.instanceId },
+          })),
+          { id: "pass", label: "opt.pass", action: { type: "pass" as const } },
+        ],
+      });
+      return;
+    }
+    this.done = true;
+    this.opts.onAllDeclined(); // may push frames above us
   }
 }
 
 export class ChooseFrame extends Frame {
+  private asked = false;
   constructor(
-    readonly player_: PlayerId,
-    readonly prompt: string,
-    readonly choices: { id: string; label: string }[],
-    readonly onChosen: (id: string) => void,
+    private player_: PlayerId,
+    private prompt: string,
+    private choices: { id: string; label: string }[],
+    private onChosen: (id: string) => void,
   ) {
     super();
   }
-  proceed(_g: Game): void {
-    throw new Error("not implemented until task 8");
+  proceed(g: Game, answer?: ChosenAction): void {
+    if (answer && answer.type === "choose") {
+      g._pop(this);
+      this.onChosen(answer.value);
+      return;
+    }
+    if (this.asked) throw new Error("invariant: choose frame re-entered");
+    this.asked = true;
+    g._ask(this, {
+      id: g._nextQuestionId(),
+      to: this.player_,
+      kind: "choose",
+      prompt: this.prompt,
+      options: this.choices.map((c) => ({
+        id: c.id,
+        label: c.label,
+        action: { type: "choose", value: c.id },
+      })),
+    });
   }
 }

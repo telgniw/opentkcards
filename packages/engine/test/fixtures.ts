@@ -1,4 +1,5 @@
 import type { ContentModule } from "../src/content.js";
+import type { EffectContext } from "../src/ctx.js";
 
 export const fixtures: ContentModule = {
   id: "fx",
@@ -26,6 +27,52 @@ export const fixtures: ContentModule = {
       copies: [{ suit: "diamond", rank: 5 }],
       targets: { count: 1 },
       resolve: (ctx, targets) => ctx.draw(targets[0]!, 1),
+    },
+    {
+      id: "fx-zap",
+      type: "basic",
+      copies: [{ suit: "spade", rank: 5 }, { suit: "spade", rank: 6 }],
+      targets: { count: 1 },
+      resolve: (ctx, targets) => {
+        const target = targets[0]!;
+        ctx.openResponseWindow({
+          responders: [target],
+          accept: (c) => c.defId === "fx-shield",
+          prompt: "q.respond-shield",
+          onPlayed: () => {},
+          onAllDeclined: () => ctx.dealDamage(target, 1),
+        });
+      },
+    },
+    {
+      id: "fx-shield",
+      type: "basic",
+      copies: [{ suit: "diamond", rank: 8 }, { suit: "diamond", rank: 9 }],
+      targets: { count: 0 },
+      playableWhen: () => false, // response-only
+      resolve: () => {},
+    },
+    {
+      id: "fx-nullify",
+      type: "trick",
+      copies: [
+        { suit: "club", rank: 10 },
+        { suit: "club", rank: 11 },
+        { suit: "club", rank: 12 },
+      ],
+      targets: { count: 0 },
+      playableWhen: () => false, // response-only
+      resolve: () => {},
+    },
+    {
+      id: "fx-hex",
+      type: "trick",
+      copies: [{ suit: "club", rank: 13 }],
+      targets: { count: 1 },
+      resolve: (ctx, targets) => {
+        const target = targets[0]!;
+        negatable(ctx, () => ctx.dealDamage(target, 1));
+      },
     },
     // 24 blank cards so draw/discard/reshuffle have material to work with
     {
@@ -67,3 +114,15 @@ export const fixtures: ContentModule = {
     },
   ],
 };
+
+function negatable(ctx: EffectContext, effect: () => void): void {
+  ctx.openResponseWindow({
+    responders: ctx.alivePlayers(),
+    accept: (c) => c.defId === "fx-nullify",
+    prompt: "q.respond-nullify",
+    // negation played: open a window against THAT negation; if it is
+    // itself negated, the original effect happens after all.
+    onPlayed: () => negatable(ctx, effect),
+    onAllDeclined: effect,
+  });
+}
