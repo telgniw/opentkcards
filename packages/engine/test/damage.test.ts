@@ -43,4 +43,30 @@ describe("damage pipeline", () => {
     expect(g.state.players[1]!.alive).toBe(false);
     expect(g.finished).toBe(false); // fx-mode ends at one survivor
   });
+
+  it("zero-amount damage is a no-op that still completes", () => {
+    const g = bareGame(["p1", "p2"]);
+    g._push(new DamageFrame("p1", "p2", 0));
+    g._pump();
+    expect(g.state.players[1]!.hp).toBe(4);
+    expect(g.eventLog.some((e) => e.t === "damage-applied")).toBe(false);
+  });
+
+  it("damage to an already-dead target is a no-op", () => {
+    const g = bareGame(["p1", "p2", "p3"]);
+    g.state.players[2]!.alive = false;
+    g._push(new DamageFrame("p1", "p3", 2));
+    g._pump();
+    expect(g.state.players[2]!.hp).toBe(4);
+    expect(g.eventLog.some((e) => e.t === "damage-applied")).toBe(false);
+  });
+
+  it("stacked lethal frames end the game exactly once", () => {
+    const g = bareGame(["p1", "p2", "p3"]);
+    g._push(new DamageFrame("p1", "p3", 4));
+    g._push(new DamageFrame("p1", "p2", 4)); // top of stack resolves first
+    g._pump();
+    expect(g.finished).toBe(true);
+    expect(g.eventLog.filter((e) => e.t === "game-ended")).toHaveLength(1);
+  });
 });

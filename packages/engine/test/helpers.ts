@@ -14,10 +14,6 @@ export function bareGame(players: string[], characters?: string[]): Game {
     draw: [],
     rng: seedRng(1),
   });
-  for (const p of state.players)
-    p.role =
-      p.seat === 0
-        ? { id: "fx-lord", revealed: true }
-        : { id: "fx-agent", revealed: false };
+  registry.mode("fx-mode").setup(state); // assigns the fixture roles
   return Game.forTest(state, registry, "fx-mode");
 }

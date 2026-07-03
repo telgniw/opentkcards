@@ -12,6 +12,7 @@ export class PlayLoopFrame extends Frame {
     super();
   }
   proceed(g: Game, answer?: ChosenAction): void {
+    // active player can die mid-turn (self/reflected damage); stop asking
     if (!player(g.state, this.player).alive) {
       g._pop(this);
       return;

@@ -36,7 +36,12 @@ export interface ResponseWindowOptions {
 
 export interface TriggerContext extends EffectContext {
   owner: PlayerId; // owner of the triggering skill
-  damage?: { source: PlayerId | null; target: PlayerId; amount: number };
+  damage?: {
+    source: PlayerId | null;
+    target: PlayerId;
+    amount: number; // mutable in before-damage-applied triggers
+    applied: boolean; // true iff damage actually landed (after-damage seam)
+  };
   playedCard?: { player: PlayerId; card: CardInstance; targets: PlayerId[] };
   phase?: { player: PlayerId; phase: string };
   dying?: { player: PlayerId };

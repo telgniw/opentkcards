@@ -6,10 +6,19 @@ import { player } from "./state.js";
 
 export class DamageFrame extends Frame {
   private stage: "before" | "apply" | "after" = "before";
-  readonly damage: { source: PlayerId | null; target: PlayerId; amount: number };
+  // Mutable by design: before-damage-applied triggers receive this object by
+  // reference and may modify amount/target (the modification window). The
+  // apply stage re-reads it, and sets `applied` iff damage actually landed —
+  // after-damage skills use that to tell landed damage from a no-op frame.
+  readonly damage: {
+    source: PlayerId | null;
+    target: PlayerId;
+    amount: number;
+    applied: boolean;
+  };
   constructor(source: PlayerId | null, target: PlayerId, amount: number) {
     super();
-    this.damage = { source, target, amount };
+    this.damage = { source, target, amount, applied: false };
   }
 
   proceed(g: Game): void {
@@ -21,6 +30,8 @@ export class DamageFrame extends Frame {
     if (this.stage === "apply") {
       this.stage = "after";
       const t = player(g.state, this.damage.target);
+      // no-op damage (dead target / zeroed amount) still reaches the after
+      // stage; applied stays false so skills can filter
       if (!t.alive || this.damage.amount <= 0) return;
       g._emit({
         t: "damage-applied",
@@ -35,9 +46,13 @@ export class DamageFrame extends Frame {
         delta,
         hp: Math.max(0, t.hp + delta),
       });
+      this.damage.applied = true;
       if (t.hp <= 0) handleDeath(g, t.id);
       return;
     }
+    // Contract: after-damage-applied fires whenever the frame reaches this
+    // stage, including no-op damage (applied=false). A game-ending blow skips
+    // it entirely: the pump clears the stack on finished.
     // pop BEFORE firing: fireTriggers pushes a frame, and _pop asserts top
     g._pop(this);
     fireTriggers(g, "after-damage-applied", { damage: this.damage });
