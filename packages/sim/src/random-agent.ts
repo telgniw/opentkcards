@@ -1,0 +1,24 @@
+import type { Agent, AgentAnswer, PlayerView, Question } from "@opencards/engine";
+
+// Tiny standalone PRNG so agent randomness never touches game state RNG.
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class RandomAgent implements Agent {
+  private next: () => number;
+  constructor(seed: number) {
+    this.next = mulberry32(seed);
+  }
+  decide(_view: PlayerView, q: Question): Promise<AgentAnswer> {
+    const pick = q.options[Math.floor(this.next() * q.options.length)]!;
+    return Promise.resolve({ questionId: q.id, optionId: pick.id });
+  }
+}
