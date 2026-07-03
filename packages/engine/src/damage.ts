@@ -1,31 +1,65 @@
 import { Frame } from "./frames.js";
 import type { Game } from "./game.js";
 import type { PlayerId } from "./events.js";
+import { fireTriggers } from "./triggers.js";
 import { player } from "./state.js";
 
 export class DamageFrame extends Frame {
+  private stage: "before" | "apply" | "after" = "before";
   readonly damage: { source: PlayerId | null; target: PlayerId; amount: number };
   constructor(source: PlayerId | null, target: PlayerId, amount: number) {
     super();
     this.damage = { source, target, amount };
   }
+
   proceed(g: Game): void {
-    // Interim (Task 8): apply damage directly. Task 9 adds the full staged
-    // pipeline with triggers, death handling, and win check.
-    const t = player(g.state, this.damage.target);
+    if (this.stage === "before") {
+      this.stage = "apply";
+      fireTriggers(g, "before-damage-applied", { damage: this.damage });
+      return; // triggers may have pushed frames; they run first
+    }
+    if (this.stage === "apply") {
+      this.stage = "after";
+      const t = player(g.state, this.damage.target);
+      if (!t.alive || this.damage.amount <= 0) return;
+      g._emit({
+        t: "damage-applied",
+        source: this.damage.source,
+        target: this.damage.target,
+        amount: this.damage.amount,
+      });
+      const delta = -this.damage.amount;
+      g._emit({
+        t: "hp-changed",
+        player: t.id,
+        delta,
+        hp: Math.max(0, t.hp + delta),
+      });
+      if (t.hp <= 0) handleDeath(g, t.id);
+      return;
+    }
+    // pop BEFORE firing: fireTriggers pushes a frame, and _pop asserts top
     g._pop(this);
-    if (!t.alive || this.damage.amount <= 0) return;
-    g._emit({
-      t: "damage-applied",
-      source: this.damage.source,
-      target: this.damage.target,
-      amount: this.damage.amount,
-    });
-    g._emit({
-      t: "hp-changed",
-      player: t.id,
-      delta: -this.damage.amount,
-      hp: Math.max(0, t.hp - this.damage.amount),
-    });
+    fireTriggers(g, "after-damage-applied", { damage: this.damage });
   }
+}
+
+function handleDeath(g: Game, dead: PlayerId): void {
+  const p = player(g.state, dead);
+  g._emit({ t: "player-died", player: dead, role: p.role?.id ?? null });
+  fireTriggers(g, "on-death", { dying: { player: dead } });
+  for (const zone of ["hand", "equipment", "delayed"] as const) {
+    const cards = p[zone].map((c) => c.instanceId);
+    if (cards.length > 0)
+      g._emit({
+        t: "cards-moved",
+        cards,
+        from: { zone, owner: dead },
+        to: { zone: "discard" },
+        reason: "death",
+      });
+  }
+  const result = g.registry.mode(g.modeId).onDeath(g.state, dead);
+  if (result)
+    g._emit({ t: "game-ended", winners: result.winners, reason: "mode" });
 }

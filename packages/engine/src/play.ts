@@ -12,6 +12,10 @@ export class PlayLoopFrame extends Frame {
     super();
   }
   proceed(g: Game, answer?: ChosenAction): void {
+    if (!player(g.state, this.player).alive) {
+      g._pop(this);
+      return;
+    }
     if (answer) {
       if (answer.type === "pass") {
         g._pop(this);
