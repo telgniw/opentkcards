@@ -2,7 +2,7 @@ export const ENGINE_VERSION = "0.0.1";
 export { Game, type GameConfig, type SubmitResult } from "./game.js";
 export {
   buildRegistry,
-  Registry,
+  type Registry, // type-only: buildRegistry is the sole construction path
   type CardDef,
   type CharacterDef,
   type ContentModule,
