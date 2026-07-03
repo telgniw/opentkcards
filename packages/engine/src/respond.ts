@@ -4,11 +4,17 @@ import type { ChosenAction } from "./questions.js";
 import type { PlayerId } from "./events.js";
 import type { ResponseWindowOptions } from "./ctx.js";
 import { player } from "./state.js";
+import { guardContent } from "./errors.js";
 
 export class ResponseWindowFrame extends Frame {
   private idx = 0;
   private done = false;
-  constructor(private opts: ResponseWindowOptions) {
+  // source: content id that opened the window; throws inside its accept
+  // filter and callbacks are attributed to it
+  constructor(
+    private opts: ResponseWindowOptions,
+    private source: string,
+  ) {
     super();
   }
 
@@ -31,7 +37,10 @@ export class ResponseWindowFrame extends Frame {
           reason: "response",
         });
         this.done = true;
-        this.opts.onPlayed(responder, card); // may push frames above us
+        // may push frames above us
+        guardContent(this.source, "response-callback", () =>
+          this.opts.onPlayed(responder, card),
+        );
         return;
       }
       this.idx++; // pass: move to next responder
@@ -46,7 +55,9 @@ export class ResponseWindowFrame extends Frame {
         this.idx++;
         continue;
       }
-      const playable = p.hand.filter(this.opts.accept);
+      const playable = guardContent(this.source, "response-accept", () =>
+        p.hand.filter(this.opts.accept),
+      );
       g._ask(this, {
         id: g._nextQuestionId(),
         to: responder,
@@ -64,7 +75,10 @@ export class ResponseWindowFrame extends Frame {
       return;
     }
     this.done = true;
-    this.opts.onAllDeclined(); // may push frames above us
+    // may push frames above us
+    guardContent(this.source, "response-callback", () =>
+      this.opts.onAllDeclined(),
+    );
   }
 }
 
@@ -75,13 +89,16 @@ export class ChooseFrame extends Frame {
     private prompt: string,
     private choices: { id: string; label: string }[],
     private onChosen: (id: string) => void,
+    private source: string,
   ) {
     super();
   }
   proceed(g: Game, answer?: ChosenAction): void {
     if (answer && answer.type === "choose") {
       g._pop(this);
-      this.onChosen(answer.value);
+      guardContent(this.source, "choose-callback", () =>
+        this.onChosen(answer.value),
+      );
       return;
     }
     if (this.asked) throw new Error("invariant: choose frame re-entered");

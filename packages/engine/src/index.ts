@@ -31,8 +31,8 @@ export type {
   Question,
   QuestionOption,
 } from "./questions.js";
-export type { CommandError, CommandErrorCode } from "./errors.js";
-export { ContentError, guardContent } from "./errors.js";
+export type { CommandError, CommandErrorCode, ContentPhase } from "./errors.js";
+export { ContentError } from "./errors.js";
 export type { TimingPoint } from "./triggers.js";
 export type { PlayerView, SeatView } from "./view.js";
 export type { Agent, AgentAnswer } from "./agent.js";

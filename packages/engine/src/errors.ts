@@ -10,16 +10,26 @@ export interface CommandError {
   message: string;
 }
 
+export type ContentPhase =
+  | "card-resolve"
+  | "skill-effect"
+  | "skill-when"
+  | "mode-on-death"
+  | "response-accept"
+  | "response-callback"
+  | "choose-callback";
+
 export class ContentError extends Error {
   constructor(
     readonly contentId: string,
-    readonly during: string,
+    readonly during: ContentPhase,
     readonly inner: unknown,
   ) {
     super(
       `content ${contentId} threw during ${during}: ${
         inner instanceof Error ? inner.message : String(inner)
       }`,
+      { cause: inner },
     );
     this.name = "ContentError";
   }
@@ -31,12 +41,14 @@ export class ContentError extends Error {
 // abandoned; batch runners record it with the replay artifact.
 export function guardContent<T>(
   contentId: string,
-  during: string,
+  during: ContentPhase,
   fn: () => T,
 ): T {
   try {
     return fn();
   } catch (e) {
+    // forward-defensive: no guard nests inside another today (content
+    // re-entry defers via frames)
     if (e instanceof ContentError) throw e;
     throw new ContentError(contentId, during, e);
   }

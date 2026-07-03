@@ -36,7 +36,7 @@ export class TurnDirector extends Frame {
     const phase = this.mode.phases[this.phaseIdx]!;
     this.phaseIdx++;
     g._push(new PhaseFrame(phase.id, active, () =>
-      phase.run(makePhaseContext(g, active), active),
+      phase.run(makePhaseContext(g, active, this.mode.id), active),
     ));
   }
 }

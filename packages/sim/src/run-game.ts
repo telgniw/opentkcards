@@ -5,6 +5,7 @@ import {
   type Command,
   type GameConfig,
   type GameEvent,
+  type SubmitResult,
 } from "@opencards/engine";
 import { RandomAgent } from "./random-agent.js";
 
@@ -75,7 +76,16 @@ export async function runGame(
       questionId: a.questionId,
       optionId: a.optionId,
     };
-    const r = game.submit(cmd);
+    // Any error escaping submit (engine invariant or ContentError) gains the
+    // replay artifact so the crash is reproducible from the batch report.
+    let r: SubmitResult;
+    try {
+      r = game.submit(cmd);
+    } catch (e) {
+      if (e && typeof e === "object" && !("artifact" in e))
+        (e as { artifact?: unknown }).artifact = artifact();
+      throw e;
+    }
     if (!r.ok) throw new IllegalCommandError(artifact(), cmd, r.error.code);
     commands.push(cmd);
     for (const e of r.events) if (e.t === "turn-started") turns++;

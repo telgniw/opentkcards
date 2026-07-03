@@ -85,7 +85,11 @@ export class CardPlayFrame extends Frame {
       if (g.state.resolution.some((c) => c.instanceId === this.card)) {
         const def = g.registry.card(this.inst!.defId);
         guardContent(this.inst!.defId, "card-resolve", () =>
-          def.resolve(makeEffectContext(g, this.player_), this.targets, this.inst!),
+          def.resolve(
+            makeEffectContext(g, this.player_, this.inst!.defId),
+            this.targets,
+            this.inst!,
+          ),
         );
       } else {
         this.cancelled = true; // a before-card-played trigger cancelled it

@@ -54,8 +54,8 @@ class TriggerQueueFrame extends Frame {
     super();
   }
 
-  private ctxFor(g: Game, owner: PlayerId): TriggerContext {
-    return { ...makeEffectContext(g, owner), owner, ...this.data };
+  private ctxFor(g: Game, owner: PlayerId, sourceId: string): TriggerContext {
+    return { ...makeEffectContext(g, owner, sourceId), owner, ...this.data };
   }
 
   proceed(g: Game, answer?: ChosenAction): void {
@@ -64,7 +64,9 @@ class TriggerQueueFrame extends Frame {
       this.idx++;
       if (answer.value === "yes")
         guardContent(item.skillId, "skill-effect", () =>
-          g.registry.skill(item.skillId).effect(this.ctxFor(g, item.owner)),
+          g.registry
+            .skill(item.skillId)
+            .effect(this.ctxFor(g, item.owner, item.skillId)),
         );
       return; // effect may have pushed frames; run them, then continue queue
     }
@@ -77,7 +79,7 @@ class TriggerQueueFrame extends Frame {
         continue;
       }
       const skill = g.registry.skill(item.skillId);
-      const ctx = this.ctxFor(g, item.owner);
+      const ctx = this.ctxFor(g, item.owner, item.skillId);
       if (!guardContent(item.skillId, "skill-when", () => skill.when(ctx))) {
         this.idx++;
         continue;
