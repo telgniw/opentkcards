@@ -20,6 +20,7 @@ describe("viewFor", () => {
     const p1Seat = v.seats.find((s) => s.player === "p1")!;
     expect(p1Seat.handCount).toBeGreaterThan(0);
     expect((p1Seat as { hand?: unknown }).hand).toBeUndefined();
+    expect(v.seats.map((s) => s.seat)).toEqual([0, 1, 2]);
   });
 
   it("hides unrevealed roles of others, shows own and revealed roles", () => {
@@ -61,5 +62,18 @@ describe("viewFor", () => {
     const theirs = g.viewFor("p2").pending;
     expect(theirs?.to).toBe("p1"); // whose turn it is: public
     expect(theirs?.question).toBeNull(); // the options: private
+  });
+
+  it("deep snapshot: pending options and public zones are copies", () => {
+    const g = newGame();
+    const v = g.viewFor("p1");
+    const optCount = g.pending!.options.length;
+    v.pending!.question!.options.pop(); // forgery attempt via the view
+    expect(g.pending!.options.length).toBe(optCount); // engine unaffected
+    const v2 = g.viewFor("p2");
+    v2.discardPile.push({ instanceId: 999, defId: "fx-blank", suit: "spade", rank: 1 });
+    v2.seats[0]!.equipment.push({ instanceId: 998, defId: "fx-blank", suit: "spade", rank: 1 });
+    expect(g.state.discard).toHaveLength(0);
+    expect(g.state.players[0]!.equipment).toHaveLength(0);
   });
 });

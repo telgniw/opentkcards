@@ -4,6 +4,7 @@ import type { GameState } from "./state.js";
 
 export interface SeatView {
   player: PlayerId;
+  seat: number; // explicit: agents must not depend on array order
   character: { id: string; maxHp: number };
   hp: number;
   maxHp: number;
@@ -37,6 +38,7 @@ export function buildView(
     you,
     seats: s.players.map((p) => ({
       player: p.id,
+      seat: p.seat,
       character: { ...p.character },
       hp: p.hp,
       maxHp: p.maxHp,
@@ -52,7 +54,13 @@ export function buildView(
     discardPile: s.discard.map((c) => ({ ...c })),
     turn: s.turn ? { ...s.turn } : null,
     pending: pending
-      ? { to: pending.to, question: pending.to === you ? pending : null }
+      ? {
+          to: pending.to,
+          // structuredClone, not the live reference: submit validates against
+          // the engine's own options array, so handing it out would let an
+          // agent forge options and bypass the legality whitelist
+          question: pending.to === you ? structuredClone(pending) : null,
+        }
       : null,
     finished: s.finished,
     winners: [...s.winners],
