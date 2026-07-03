@@ -1,1 +1,37 @@
 export const ENGINE_VERSION = "0.0.1";
+export { Game, type GameConfig, type SubmitResult } from "./game.js";
+export {
+  buildRegistry,
+  Registry,
+  type CardDef,
+  type CharacterDef,
+  type ContentModule,
+  type ModeDef,
+  type PhaseDef,
+  type SkillDef,
+  type TargetSpec,
+} from "./content.js";
+export type {
+  DamagePayload,
+  EffectContext,
+  PhaseContext,
+  ResponseWindowOptions,
+  TriggerContext,
+} from "./ctx.js";
+export type {
+  CardInstance,
+  GameEvent,
+  PlayerId,
+  Suit,
+  ZoneRef,
+} from "./events.js";
+export type {
+  ChosenAction,
+  Command,
+  Question,
+  QuestionOption,
+} from "./questions.js";
+export type { CommandError, CommandErrorCode } from "./errors.js";
+export type { TimingPoint } from "./triggers.js";
+export type { PlayerView, SeatView } from "./view.js";
+export type { Agent, AgentAnswer } from "./agent.js";
