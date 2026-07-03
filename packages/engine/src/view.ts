@@ -1,0 +1,60 @@
+import type { CardInstance, PlayerId } from "./events.js";
+import type { Question } from "./questions.js";
+import type { GameState } from "./state.js";
+
+export interface SeatView {
+  player: PlayerId;
+  character: { id: string; maxHp: number };
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  handCount: number;
+  equipment: CardInstance[];
+  delayed: CardInstance[];
+  role: string | null; // own role, or revealed roles; null when hidden
+}
+
+export interface PlayerView {
+  you: PlayerId;
+  seats: SeatView[];
+  yourHand: CardInstance[];
+  drawPileCount: number;
+  discardPile: CardInstance[];
+  turn: { active: PlayerId; phase: string } | null;
+  pending: { to: PlayerId; question: Question | null } | null;
+  finished: boolean;
+  winners: PlayerId[];
+}
+
+export function buildView(
+  s: GameState,
+  you: PlayerId,
+  pending: Question | null,
+): PlayerView {
+  const me = s.players.find((p) => p.id === you);
+  if (!me) throw new Error(`unknown player ${you}`);
+  return {
+    you,
+    seats: s.players.map((p) => ({
+      player: p.id,
+      character: { ...p.character },
+      hp: p.hp,
+      maxHp: p.maxHp,
+      alive: p.alive,
+      handCount: p.hand.length,
+      equipment: p.equipment.map((c) => ({ ...c })),
+      delayed: p.delayed.map((c) => ({ ...c })),
+      role:
+        p.id === you || (p.role?.revealed ?? false) ? p.role?.id ?? null : null,
+    })),
+    yourHand: me.hand.map((c) => ({ ...c })),
+    drawPileCount: s.draw.length,
+    discardPile: s.discard.map((c) => ({ ...c })),
+    turn: s.turn ? { ...s.turn } : null,
+    pending: pending
+      ? { to: pending.to, question: pending.to === you ? pending : null }
+      : null,
+    finished: s.finished,
+    winners: [...s.winners],
+  };
+}

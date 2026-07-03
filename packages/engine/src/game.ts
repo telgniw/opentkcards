@@ -3,11 +3,12 @@ import type { GameEvent, PlayerId } from "./events.js";
 import type { Command, Question } from "./questions.js";
 import type { CommandError } from "./errors.js";
 import { buildRegistry, type ContentModule, type Registry } from "./content.js";
-import { applyEvent, checkInvariants, initialState, player, type GameState } from "./state.js";
+import { applyEvent, checkInvariants, initialState, type GameState } from "./state.js";
 import { seedRng, shuffle } from "./rng.js";
 import { TurnDirector } from "./turn.js";
 import { drawCards } from "./ctx.js";
 import type { CardInstance } from "./events.js";
+import { buildView, type PlayerView } from "./view.js";
 
 export type SubmitResult =
   | { ok: true; events: GameEvent[]; pending: Question | null }
@@ -88,9 +89,8 @@ export class Game {
     return g;
   }
 
-  // Temporary: Task 11 replaces this with the real filtered PlayerView.
-  viewFor(id: PlayerId): { yourHand: CardInstance[] } {
-    return { yourHand: [...player(this.state, id).hand] };
+  viewFor(id: PlayerId): PlayerView {
+    return buildView(this.state, id, this.pending);
   }
 
   get pending(): Question | null {
