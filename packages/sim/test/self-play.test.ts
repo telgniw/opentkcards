@@ -31,4 +31,19 @@ describe("self-play", () => {
     const replayed = replayArtifact(live.artifact);
     expect(hashEvents(replayed)).toBe(hashEvents(live.events));
   }, 20_000);
+
+  it("the turn cap fails loudly and ships its artifact", async () => {
+    await expect(
+      runGame(config(5), { agentSeed: 2, turnCap: 1 }),
+    ).rejects.toMatchObject({
+      name: "StuckGameError",
+      artifact: { engineVersion: expect.any(String) },
+    });
+  }, 20_000);
+
+  it("the agent seed is load-bearing: different bots, different game", async () => {
+    const a = await runGame(config(6), { agentSeed: 1, turnCap: 200 });
+    const b = await runGame(config(6), { agentSeed: 2, turnCap: 200 });
+    expect(hashEvents(a.events)).not.toBe(hashEvents(b.events));
+  }, 20_000);
 });

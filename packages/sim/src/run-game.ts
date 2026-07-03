@@ -31,6 +31,19 @@ export class StuckGameError extends Error {
   }
 }
 
+// A rejection here means an engine or agent bug (agents pick from the
+// engine's own cloned options); the artifact makes it reproducible.
+export class IllegalCommandError extends Error {
+  constructor(
+    readonly artifact: ReplayArtifact,
+    readonly cmd: Command,
+    code: string,
+  ) {
+    super(`agent produced illegal command (${code}): ` + JSON.stringify(cmd));
+    this.name = "IllegalCommandError";
+  }
+}
+
 export async function runGame(
   config: GameConfig,
   opts: { agentSeed: number; turnCap: number },
@@ -49,7 +62,8 @@ export async function runGame(
     commands,
   });
 
-  let turns = 0;
+  // count create-time turns once, then increment from each submit's slice
+  let turns = game.eventLog.filter((e) => e.t === "turn-started").length;
   while (!game.finished && game.pending) {
     const q = game.pending;
     // Agent boundary contract: agents receive ONLY the filtered PlayerView
@@ -62,18 +76,13 @@ export async function runGame(
       optionId: a.optionId,
     };
     const r = game.submit(cmd);
-    if (!r.ok)
-      throw new Error(
-        `agent produced illegal command (${r.error.code}); engine bug or agent bug: ` +
-          JSON.stringify(cmd),
-      );
+    if (!r.ok) throw new IllegalCommandError(artifact(), cmd, r.error.code);
     commands.push(cmd);
-    turns = game.eventLog.reduce(
-      (n, e) => (e.t === "turn-started" ? n + 1 : n),
-      0,
-    );
+    for (const e of r.events) if (e.t === "turn-started") turns++;
     if (turns > opts.turnCap) throw new StuckGameError(artifact(), opts.turnCap);
   }
+  if (!game.finished)
+    throw new Error("invariant: stack exhausted but game not finished");
   return {
     finished: game.finished,
     events: [...game.eventLog],
