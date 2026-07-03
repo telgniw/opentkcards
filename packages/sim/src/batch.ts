@@ -17,6 +17,15 @@ export interface BatchReport {
   failures: { seed: number; error: string; artifact?: unknown }[];
 }
 
+// The failure class this runner uniquely exists to catch must also ship a
+// replayable artifact, like StuckGameError/IllegalCommandError do.
+export class DeterminismError extends Error {
+  constructor(readonly artifact: unknown, live: string, replayed: string) {
+    super(`determinism violated: live ${live} replay ${replayed}`);
+    this.name = "DeterminismError";
+  }
+}
+
 export async function runBatch(o: BatchOptions): Promise<BatchReport> {
   const report: BatchReport = { completed: 0, failures: [] };
   for (let i = 0; i < o.games; i++) {
@@ -39,7 +48,7 @@ export async function runBatch(o: BatchOptions): Promise<BatchReport> {
       const replayed = hashEvents(replayArtifact(result.artifact));
       const live = hashEvents(result.events);
       if (replayed !== live)
-        throw new Error(`determinism violated: live ${live} replay ${replayed}`);
+        throw new DeterminismError(result.artifact, live, replayed);
       report.completed++;
     } catch (err) {
       report.failures.push({

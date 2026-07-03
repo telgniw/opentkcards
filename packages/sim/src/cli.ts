@@ -1,9 +1,16 @@
+// TODO: temporary bridge — swap for @opencards/base-set content in Plan 2
 import { fixtures } from "../../engine/test/fixtures.js";
 import { runBatch } from "./batch.js";
 
 const arg = (name: string, dflt: number): number => {
   const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? Number(process.argv[i + 1]) : dflt;
+  if (i < 0) return dflt;
+  const v = Number(process.argv[i + 1]);
+  if (!Number.isInteger(v) || v <= 0) {
+    console.error(`invalid --${name}: ${process.argv[i + 1]}`);
+    process.exit(2);
+  }
+  return v;
 };
 
 const games = arg("games", 500);
@@ -21,4 +28,7 @@ const report = await runBatch({
 
 console.log(`completed ${report.completed}/${games}`);
 for (const f of report.failures) console.error(`seed ${f.seed}: ${f.error}`);
-process.exit(report.failures.length === 0 ? 0 : 1);
+// completed must equal games: the gate must not pass green on zero work
+process.exit(
+  report.failures.length === 0 && report.completed === games ? 0 : 1,
+);
