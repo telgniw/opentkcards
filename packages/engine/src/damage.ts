@@ -4,6 +4,7 @@ import type { PlayerId } from "./events.js";
 import type { DamagePayload } from "./ctx.js";
 import { fireTriggers } from "./triggers.js";
 import { player } from "./state.js";
+import { guardContent } from "./errors.js";
 
 export class DamageFrame extends Frame {
   private stage: "before" | "apply" | "after" = "before";
@@ -83,7 +84,9 @@ class DeathCleanupFrame extends Frame {
           reason: "death",
         });
     }
-    const result = g.registry.mode(g.modeId).onDeath(g.state, this.dead);
+    const result = guardContent(g.modeId, "mode-on-death", () =>
+      g.registry.mode(g.modeId).onDeath(g.state, this.dead),
+    );
     if (result)
       g._emit({ t: "game-ended", winners: result.winners, reason: "mode" });
   }

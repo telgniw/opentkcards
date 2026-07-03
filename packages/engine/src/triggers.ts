@@ -15,6 +15,7 @@ import type { ChosenAction } from "./questions.js";
 import type { PlayerId } from "./events.js";
 import { makeEffectContext } from "./ctx.js";
 import { player } from "./state.js";
+import { guardContent } from "./errors.js";
 
 export type TriggerData = Partial<
   Pick<TriggerContext, "damage" | "playedCard" | "phase" | "dying">
@@ -62,7 +63,9 @@ class TriggerQueueFrame extends Frame {
       const item = this.queue[this.idx]!;
       this.idx++;
       if (answer.value === "yes")
-        g.registry.skill(item.skillId).effect(this.ctxFor(g, item.owner));
+        guardContent(item.skillId, "skill-effect", () =>
+          g.registry.skill(item.skillId).effect(this.ctxFor(g, item.owner)),
+        );
       return; // effect may have pushed frames; run them, then continue queue
     }
     while (this.idx < this.queue.length) {
@@ -75,13 +78,13 @@ class TriggerQueueFrame extends Frame {
       }
       const skill = g.registry.skill(item.skillId);
       const ctx = this.ctxFor(g, item.owner);
-      if (!skill.when(ctx)) {
+      if (!guardContent(item.skillId, "skill-when", () => skill.when(ctx))) {
         this.idx++;
         continue;
       }
       if (skill.forced) {
         this.idx++;
-        skill.effect(ctx);
+        guardContent(item.skillId, "skill-effect", () => skill.effect(ctx));
         return; // let any pushed frames run before the next trigger
       }
       g._ask(this, {

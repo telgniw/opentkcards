@@ -6,6 +6,7 @@ import { enumeratePlayOptions } from "./enumerate.js";
 import { makeEffectContext } from "./ctx.js";
 import { fireTriggers } from "./triggers.js";
 import { player } from "./state.js";
+import { guardContent } from "./errors.js";
 
 export class PlayLoopFrame extends Frame {
   constructor(private player: PlayerId) {
@@ -83,7 +84,9 @@ export class CardPlayFrame extends Frame {
       // out of resolution; skip the effect in that case
       if (g.state.resolution.some((c) => c.instanceId === this.card)) {
         const def = g.registry.card(this.inst!.defId);
-        def.resolve(makeEffectContext(g, this.player_), this.targets, this.inst!);
+        guardContent(this.inst!.defId, "card-resolve", () =>
+          def.resolve(makeEffectContext(g, this.player_), this.targets, this.inst!),
+        );
       } else {
         this.cancelled = true; // a before-card-played trigger cancelled it
       }
