@@ -1,11 +1,10 @@
+// Exactly the timing points the engine fires today; phase-boundary and
+// targeting points arrive with the base-set milestone, when content drives them.
 export type TimingPoint =
   | "before-card-played"
   | "after-card-played"
-  | "when-targeted"
   | "before-damage-applied"
   | "after-damage-applied"
-  | "on-phase-start"
-  | "on-phase-end"
   | "on-death";
 
 import type { Game } from "./game.js";
@@ -18,7 +17,7 @@ import { player } from "./state.js";
 import { guardContent } from "./errors.js";
 
 export type TriggerData = Partial<
-  Pick<TriggerContext, "damage" | "playedCard" | "phase" | "dying">
+  Pick<TriggerContext, "damage" | "playedCard" | "dying">
 >;
 
 export function fireTriggers(g: Game, at: TimingPoint, data: TriggerData): void {

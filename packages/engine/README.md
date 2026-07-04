@@ -86,7 +86,7 @@ played is the first to resolve.
 ### Triggers
 
 Skills fire at fixed timing points: before or after a card is played,
-on damage, on phase boundaries, on death. Forced triggers fire
+before or after damage is applied, on death. Forced triggers fire
 automatically; optional ones ask their owner to opt in. Firing order is
 deterministic — seat order starting from the active player, then each
 character's skills in the order listed on the character.

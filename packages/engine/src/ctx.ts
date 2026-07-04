@@ -52,7 +52,6 @@ export interface TriggerContext extends EffectContext {
     // the card (moved it out of resolution before it resolved)
     cancelled?: boolean;
   };
-  phase?: { player: PlayerId; phase: string };
   dying?: { player: PlayerId };
 }
 
