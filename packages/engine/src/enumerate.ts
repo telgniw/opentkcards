@@ -2,6 +2,7 @@ import type { Game } from "./game.js";
 import type { PlayerId } from "./events.js";
 import type { QuestionOption } from "./questions.js";
 import { player } from "./state.js";
+import { guardContent } from "./errors.js";
 
 export function enumeratePlayOptions(
   g: Game,
@@ -11,7 +12,13 @@ export function enumeratePlayOptions(
   const hand = player(g.state, self).hand;
   for (const card of hand) {
     const def = g.registry.card(card.defId);
-    if (def.playableWhen && !def.playableWhen(g.state, self)) continue;
+    if (
+      def.playableWhen &&
+      !guardContent(def.id, "card-playable-when", () =>
+        def.playableWhen!(g.state, self),
+      )
+    )
+      continue;
     if (def.targets.count === 0) {
       options.push({
         id: `play:${card.instanceId}`,
@@ -24,7 +31,9 @@ export function enumeratePlayOptions(
       if (!cand.alive || cand.id === self) continue;
       if (
         def.targets.filter &&
-        !def.targets.filter(g.state, self, cand.id)
+        !guardContent(def.id, "card-target-filter", () =>
+          def.targets.filter!(g.state, self, cand.id),
+        )
       )
         continue;
       options.push({

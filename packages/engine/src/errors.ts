@@ -12,6 +12,8 @@ export interface CommandError {
 
 export type ContentPhase =
   | "card-resolve"
+  | "card-playable-when"
+  | "card-target-filter"
   | "skill-effect"
   | "skill-when"
   | "mode-on-death"

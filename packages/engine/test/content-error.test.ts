@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Game, type ContentModule } from "../src/index.js";
+import { Game, type CardInstance, type ContentModule } from "../src/index.js";
 import { ContentError } from "../src/errors.js";
 import { buildRegistry } from "../src/content.js";
 import { initialState } from "../src/state.js";
 import { seedRng } from "../src/rng.js";
 import { DamageFrame } from "../src/damage.js";
+import { PlayLoopFrame } from "../src/play.js";
 import { fixtures } from "./fixtures.js";
 
 // Deliberately broken content, kept OUT of the fixtures module so the sim
@@ -158,5 +159,100 @@ describe("content error wrapping", () => {
       return;
     }
     throw new Error("no seed under 300 gives p1 the fx-trap");
+  });
+
+  // enumeration runs content hooks (playableWhen, targets.filter) while
+  // building the play-phase question; a throw there must be attributed too
+  function gameHolding(module: ContentModule, card: CardInstance): Game {
+    const registry = buildRegistry([fixtures, module]);
+    const state = initialState({
+      players: [
+        { id: "p1", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "p2", character: { id: "fx-vanilla", maxHp: 4 } },
+      ],
+      draw: [card],
+      rng: seedRng(1),
+    });
+    const g = Game.forTest(state, registry, "fx-mode");
+    g._emit({
+      t: "cards-moved",
+      cards: [card.instanceId],
+      from: { zone: "draw" },
+      to: { zone: "hand", owner: "p1" },
+      reason: "draw",
+    });
+    return g;
+  }
+
+  it("a throwing playableWhen surfaces as ContentError with the card id", () => {
+    const cursed: ContentModule = {
+      id: "cursed",
+      version: "0.0.1",
+      cards: [
+        {
+          id: "fx-cursed",
+          type: "basic",
+          copies: [{ suit: "spade", rank: 2 }],
+          targets: { count: 0 },
+          playableWhen: () => {
+            throw new Error("undecidable");
+          },
+          resolve: () => {},
+        },
+      ],
+    };
+    const g = gameHolding(cursed, {
+      instanceId: 1,
+      defId: "fx-cursed",
+      suit: "spade",
+      rank: 2,
+    });
+    g._push(new PlayLoopFrame("p1"));
+    let err: unknown;
+    try {
+      g._pump();
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(ContentError);
+    expect((err as ContentError).during).toBe("card-playable-when");
+    expect((err as ContentError).contentId).toBe("fx-cursed");
+  });
+
+  it("a throwing targets.filter surfaces as ContentError with the card id", () => {
+    const badAim: ContentModule = {
+      id: "bad-aim",
+      version: "0.0.1",
+      cards: [
+        {
+          id: "fx-bad-aim",
+          type: "basic",
+          copies: [{ suit: "club", rank: 2 }],
+          targets: {
+            count: 1,
+            filter: () => {
+              throw new Error("no aim");
+            },
+          },
+          resolve: () => {},
+        },
+      ],
+    };
+    const g = gameHolding(badAim, {
+      instanceId: 1,
+      defId: "fx-bad-aim",
+      suit: "club",
+      rank: 2,
+    });
+    g._push(new PlayLoopFrame("p1"));
+    let err: unknown;
+    try {
+      g._pump();
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(ContentError);
+    expect((err as ContentError).during).toBe("card-target-filter");
+    expect((err as ContentError).contentId).toBe("fx-bad-aim");
   });
 });
