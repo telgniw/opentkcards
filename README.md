@@ -5,8 +5,8 @@ for hidden-role card games, set in the public-domain classic Romance of the
 Three Kingdoms. It is a clean-room design: no code, artwork, names, or visual
 trade dress from any commercial card game is used.
 
-Status: design phase. First milestone: a headless core rules engine, no UI or
-networking.
+Status: the headless core rules engine and self-play simulator are
+implemented; the base-set content milestone is next. No UI or networking yet.
 
 ## Design
 
@@ -27,11 +27,11 @@ networking.
 pnpm-workspace monorepo. The npm scope `@opencards` is a placeholder pending
 the final name.
 
-| Package             | Purpose                                     |
-| ------------------- | ------------------------------------------- |
-| `packages/engine`   | Core rules engine, plugin and agent APIs    |
-| `packages/base-set` | Base card set, characters, hidden-role mode |
-| `packages/sim`      | Seeded self-play test harness               |
+| Package             | Purpose                                               |
+| ------------------- | ----------------------------------------------------- |
+| `packages/engine`   | Core rules engine, plugin and agent APIs              |
+| `packages/sim`      | Seeded self-play test harness                         |
+| `packages/base-set` | Base card set, characters, hidden-role mode (planned) |
 
 ## Clean-room policy
 
@@ -45,8 +45,8 @@ the final name.
 
 ## Roadmap
 
-1. Core rules engine (current)
-2. Game content design: card list, naming, characters
+1. Core rules engine (done)
+2. Game content design: card list, naming, characters (current)
 3. Dedicated server and networking
 4. Web client with original visual identity
 5. AI opponents

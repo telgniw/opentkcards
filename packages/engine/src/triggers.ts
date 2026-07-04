@@ -88,6 +88,11 @@ class TriggerQueueFrame extends Frame {
         guardContent(item.skillId, "skill-effect", () => skill.effect(ctx));
         return; // let any pushed frames run before the next trigger
       }
+      // on-death caveat: an optional (non-forced) on-death skill owned by the
+      // dying player would prompt that dead player's agent here. No such
+      // content exists in milestone 1 (fx-legacy is forced); whether to
+      // prompt, auto-fire, or skip is deliberately deferred to base-set
+      // planning.
       g._ask(this, {
         id: g._nextQuestionId(),
         to: item.owner,

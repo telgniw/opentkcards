@@ -123,6 +123,76 @@ hooks that receive raw state (playableWhen, targets.filter, onDeath)
 are read-only: mutating there silently breaks determinism. Only a
 mode's setup may mutate state directly.
 
+## Context facade
+
+Effect code receives a context object and mutates game state only
+through it. Card resolve gets an EffectContext; skills get a
+TriggerContext; phase run functions get a PhaseContext. All three are
+built in `src/ctx.ts`.
+
+### EffectContext
+
+- `self`: id of the player whose effect is running.
+- `alivePlayers()`: ids of alive players in seat order.
+- `handOf(player)`: that player's hand, read-only.
+- `hpOf(player)`: that player's current hp.
+- `distance(from, to)`: seat distance between two players.
+- `draw(player, n)`: draw n cards; an empty draw pile reshuffles the
+  discard, and the draw fizzles if both piles are empty.
+- `dealDamage(target, amount, source?)`: queue damage; source defaults
+  to self, and damage triggers fire around the application.
+- `moveCards(cards, from, to, reason)`: move card instances between
+  zones.
+- `openResponseWindow(opts)`: ask responders in order to play a card
+  matching `opts.accept`; `onPlayed` or `onAllDeclined` decides the
+  outcome. Windows nest LIFO.
+- `chooseOption(player, prompt, choices, onChosen)`: ask a player to
+  pick one choice; `onChosen` receives the picked id.
+
+### TriggerContext
+
+Extends EffectContext; passed to a skill's when and effect.
+
+- `owner`: id of the skill's owner.
+- Payload for the firing timing point, when applicable: `damage` (a
+  DamagePayload), `playedCard` (player, card, targets, and cancelled on
+  the after seam), `dying` (the dying player).
+
+### PhaseContext
+
+Extends EffectContext; passed to a phase's run function.
+
+- `playLoop(player)`: run the play-or-pass loop for that player.
+- `enforceHandLimit(player, limit)`: force discards down to limit.
+
+### DamagePayload
+
+The `damage` payload carries source (player id or null), target,
+amount, and applied. before-damage-applied skills receive it by
+reference and may modify amount or target; the engine re-reads both
+when applying, so mutation in that window is honored. applied is set
+true only if damage actually landed, before after-damage-applied
+fires, letting after-damage skills tell landed damage from a no-op.
+
+### Timing points
+
+The TimingPoint values that fire today:
+
+- `before-card-played`: after the card leaves hand and card-played is
+  emitted, before resolve runs; a trigger may cancel the card by
+  moving it out of the resolution zone.
+- `after-card-played`: after the card resolved (or was cancelled) and
+  left resolution; the payload's cancelled flag distinguishes the two.
+- `before-damage-applied`: before damage lands; the DamagePayload
+  modification window.
+- `after-damage-applied`: after the damage frame completes, including
+  no-op damage (applied false); skipped if the blow ended the game.
+- `on-death`: after player-died is emitted, while the dying player's
+  zones are still intact; their own forced skills still fire.
+
+Phase-boundary and targeting timing points arrive with the base-set
+milestone, when content drives them.
+
 ## Determinism contract
 
 A seed plus a command sequence reproduces the event log bit-identically
