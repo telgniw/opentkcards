@@ -29,7 +29,6 @@ export class Game {
   private questionCounter = 0;
   private expectedCards: Set<number> | null = null;
   private crashedFlag = false;
-  _checkInvariantsOnEmit = true;
 
   private constructor(
     readonly state: GameState,
@@ -110,8 +109,7 @@ export class Game {
   _emit(e: GameEvent): void {
     applyEvent(this.state, e);
     this.eventLog.push(e);
-    if (this._checkInvariantsOnEmit)
-      checkInvariants(this.state, this.expectedCards ?? undefined);
+    checkInvariants(this.state, this.expectedCards ?? undefined);
   }
 
   _setExpectedCards(ids: Set<number>): void {

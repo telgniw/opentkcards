@@ -16,7 +16,6 @@ export interface ReplayArtifact {
 }
 
 export interface RunResult {
-  finished: boolean;
   events: GameEvent[];
   artifact: ReplayArtifact;
   winners: readonly string[];
@@ -97,7 +96,6 @@ export async function runGame(
   if (!game.finished)
     throw new Error("invariant: stack exhausted but game not finished");
   return {
-    finished: game.finished,
     events: [...game.eventLog],
     artifact: artifact(),
     winners: game.winners,

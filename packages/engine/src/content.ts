@@ -121,9 +121,6 @@ export class Registry {
   allCards(): CardDef[] {
     return [...this.cards.values()];
   }
-  allSkills(): SkillDef[] {
-    return [...this.skills.values()];
-  }
 }
 
 export function buildRegistry(modules: ContentModule[]): Registry {
