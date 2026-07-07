@@ -118,10 +118,11 @@ export class Registry {
         throw new Error(`equipment card ${c.id} needs a slot`);
       if (c.type !== "equipment" && c.slot)
         throw new Error(`non-equipment card ${c.id} declares a slot`);
-    }
-    for (const c of this.cards.values())
       if (c.grantsSkill && !this.skills.has(c.grantsSkill))
         throw new Error(`card ${c.id} grants unknown skill ${c.grantsSkill}`);
+      if (c.type !== "equipment" && c.grantsSkill)
+        throw new Error(`non-equipment card ${c.id} grants a skill`);
+    }
     for (const c of this.characters.values()) {
       if (new Set(c.skills).size !== c.skills.length)
         throw new Error(`character ${c.id} lists a skill twice`);

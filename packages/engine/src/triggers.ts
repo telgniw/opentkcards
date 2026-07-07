@@ -49,6 +49,8 @@ export function fireTriggers(g: Game, at: TimingPoint, data: TriggerData): void 
       if (skill.at !== at) continue;
       eligible.push({ owner: p.id, skillId });
     }
+    // a granted skill stacks with a sheet copy of the same skill: both queue
+    // (sheet first, then equipment-zone order) — intended and deterministic
     for (const c of p.equipment) {
       const granted = g.registry.card(c.defId).grantsSkill;
       if (!granted) continue;
@@ -90,6 +92,10 @@ class TriggerQueueFrame extends Frame {
     if (answer && answer.type === "choose") {
       const item = this.queue[this.idx]!;
       this.idx++;
+      // only grantGone is re-checked here: nothing runs between the offer and
+      // its answer today (submit is the sole entry point), so the alive/when
+      // results from the dequeue check still hold; the guard is kept as
+      // forward-compatible defense should future seams mutate mid-question
       if (answer.value === "yes" && !this.grantGone(g, item))
         guardContent(item.skillId, "skill-effect", () =>
           // non-null: this skill was only offered because it was queued in

@@ -126,6 +126,46 @@ describe("content registry", () => {
     expect(r.skill("x-marker").id).toBe("x-marker");
   });
 
+  it("rejects a card granting an unknown skill", () => {
+    expect(() =>
+      buildRegistry([
+        mod({
+          cards: [
+            {
+              id: "fx-e",
+              type: "equipment",
+              slot: "armor",
+              copies: [],
+              targets: { count: 0 },
+              resolve: () => {},
+              grantsSkill: "missing-skill",
+            },
+          ],
+        }),
+      ]),
+    ).toThrow(/grants unknown skill/i);
+  });
+
+  it("rejects grantsSkill on a non-equipment card", () => {
+    expect(() =>
+      buildRegistry([
+        mod({
+          skills: [{ id: "x-marker" }],
+          cards: [
+            {
+              id: "fx-a",
+              type: "basic",
+              copies: [],
+              targets: { count: 0 },
+              resolve: () => {},
+              grantsSkill: "x-marker",
+            },
+          ],
+        }),
+      ]),
+    ).toThrow(/non-equipment card fx-a grants a skill/i);
+  });
+
   it("records module versions in load order", () => {
     const r = buildRegistry([mod({}), { ...mod({}), id: "m2", version: "0.1.0" }]);
     expect(r.moduleVersions).toEqual([

@@ -123,19 +123,29 @@ describe("triggers", () => {
 });
 
 describe("equipment-granted triggers", () => {
-  it("fires the granted skill while equipped and stops when the card leaves", () => {
+  it("enqueues the granted skill while equipped; a later seam skips it once the card left", () => {
     const g = bareGame(["p1", "p2"]);
     const wearer = g.state.players[0]!;
     wearer.equipment.push({ instanceId: 950, defId: "fx-plate", suit: "club", rank: 2 });
     g._push(new DamageFrame(null, wearer.id, 2));
     g._pump();
     expect(wearer.hp).toBe(3); // fx-tough (granted) reduced 2 to 1
-    // remove the armor; next damage lands in full
+    // remove the armor; the next seam's fireTriggers scan no longer finds it
     wearer.equipment.pop();
     g.state.discard.push({ instanceId: 950, defId: "fx-plate", suit: "club", rank: 2 });
     g._push(new DamageFrame(null, wearer.id, 2));
     g._pump();
     expect(wearer.hp).toBe(1);
+  });
+
+  it("stacks with a sheet copy of the same skill: bear wearing plate reduces by 2", () => {
+    const g = bareGame(["p1", "p2"], ["fx-vanilla", "fx-bear"]);
+    const bear = g.state.players[1]!;
+    bear.equipment.push({ instanceId: 951, defId: "fx-plate", suit: "club", rank: 2 });
+    g._push(new DamageFrame("p1", "p2", 3));
+    g._pump();
+    // sheet fx-tough fires first (3 -> 2), then the granted copy (2 -> 1)
+    expect(bear.hp).toBe(3);
   });
 });
 
@@ -171,8 +181,28 @@ const fizzleModule: ContentModule = {
       when: (ctx) => ctx.damage !== undefined,
       effect: (ctx) => ctx.draw(ctx.owner, 1),
     },
+    {
+      // forced, same seam as fizz-guard: discards the wearer's armor. The
+      // armor's instanceId is pinned by the test (ctx has no equipment
+      // reader yet); character skills queue before equipment-granted ones,
+      // so this runs first and the granted item must fizzle at dequeue.
+      id: "fizz-shed",
+      at: "after-damage-applied",
+      forced: true,
+      when: (ctx) => ctx.damage !== undefined && ctx.damage.target === ctx.owner,
+      effect: (ctx) =>
+        ctx.moveCards(
+          [901],
+          { zone: "equipment", owner: ctx.owner },
+          { zone: "discard" },
+          "shed",
+        ),
+    },
   ],
-  characters: [{ id: "fizz-vanilla", maxHp: 4, skills: [] }],
+  characters: [
+    { id: "fizz-vanilla", maxHp: 4, skills: [] },
+    { id: "fizz-shedder", maxHp: 4, skills: ["fizz-shed"] },
+  ],
   modes: [
     {
       id: "fizz-mode",
@@ -184,11 +214,11 @@ const fizzleModule: ContentModule = {
   ],
 };
 
-function fizzleGame(): Game {
+function fizzleGame(charA = "fizz-vanilla"): Game {
   const registry = buildRegistry([fizzleModule]);
   const state = initialState({
     players: [
-      { id: "a", character: { id: "fizz-vanilla", maxHp: 4 } },
+      { id: "a", character: { id: charA, maxHp: 4 } },
       { id: "b", character: { id: "fizz-vanilla", maxHp: 4 } },
     ],
     draw: [{ instanceId: 500, defId: "fizz-blank", suit: "spade", rank: 1 }],
@@ -197,8 +227,22 @@ function fizzleGame(): Game {
   return Game.forTest(state, registry, "fizz-mode");
 }
 
-describe("equipment-granted triggers - mid-queue fizzle", () => {
-  it("optional granted skill fizzles when its equipment leaves before the answer resolves", () => {
+describe("equipment-granted triggers - fizzle when the granting card leaves", () => {
+  it("dequeue path: a forced sheet skill sheds the armor at the same seam; the offer never appears", () => {
+    const g = fizzleGame("fizz-shedder");
+    const wearer = g.state.players[0]!;
+    wearer.equipment.push({ instanceId: 901, defId: "fizz-armor", suit: "club", rank: 2 });
+    const handBefore = wearer.hand.length;
+    g._push(new DamageFrame(null, wearer.id, 1));
+    g._pump();
+    // fizz-shed (sheet, forced) ran first and discarded the armor, so the
+    // queued fizz-guard item fizzled at dequeue: no skill-offer question
+    expect(g.state.discard.some((c) => c.instanceId === 901)).toBe(true);
+    expect(g.pending).toBeNull();
+    expect(wearer.hand.length).toBe(handBefore); // effect never ran
+  });
+
+  it("answered path: optional granted skill fizzles when its armor leaves before the answer resolves", () => {
     const g = fizzleGame();
     const wearer = g.state.players[0]!;
     wearer.equipment.push({ instanceId: 900, defId: "fizz-armor", suit: "club", rank: 2 });
@@ -207,8 +251,10 @@ describe("equipment-granted triggers - mid-queue fizzle", () => {
     expect(g.pending?.kind).toBe("skill-offer");
     expect(g.pending?.to).toBe(wearer.id);
     const handBefore = wearer.hand.length;
-    // test scaffolding: the armor leaves the equipment zone between the
-    // offer and the answer (e.g. discarded by a response in between)
+    // direct state surgery: no in-game flow can currently mutate state
+    // between an offer and its answer (submit is the sole entry point), so
+    // this reaches the answered-path guard artificially, purely to cover
+    // that forward-compatible defense
     wearer.equipment.pop();
     g.state.discard.push({ instanceId: 900, defId: "fizz-armor", suit: "club", rank: 2 });
     const q = g.pending!;
