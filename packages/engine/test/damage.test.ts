@@ -367,7 +367,10 @@ describe("effect-capable mode on-death", () => {
         phases: [],
         onDeath: (ctx, dead) => {
           killerLog.push(ctx.killer);
-          if (ctx.killer && ctx.killer !== dead) ctx.draw(ctx.killer, 3);
+          // alive-guard: the killer may already be dead when the hook runs
+          // (see DeathContext.killer); rewarding a corpse strands the cards
+          const k = ctx.state.players.find((p) => p.id === ctx.killer);
+          if (k?.alive && k.id !== dead) ctx.draw(k.id, 3);
           const alive = ctx.state.players.filter((p) => p.alive);
           return alive.length === 1 ? { winners: [alive[0]!.id] } : null;
         },
@@ -415,5 +418,132 @@ describe("effect-capable mode on-death", () => {
     expect(killerLog).toEqual([null]);
     expect(g.state.players.find((p) => p.id === "a")!.hand.length).toBe(aBefore);
     expect(g.state.players.find((p) => p.id === "b")!.hand.length).toBe(bBefore);
+  });
+
+  it("frames pushed by the verdict-returning onDeath call never run", () => {
+    // Pins the ModeDef.onDeath contract: the game-ended a verdict triggers
+    // clears the stack in the pump, so deferred effects pushed by the SAME
+    // call (here a DamageFrame) are dropped before they can run.
+    const local: ContentModule = {
+      id: "loc-drop",
+      version: "0.0.0",
+      characters: [
+        { id: "loc-hardy", maxHp: 4, skills: [] },
+        { id: "loc-frail", maxHp: 1, skills: [] },
+      ],
+      modes: [
+        {
+          id: "loc-drop",
+          seats: { min: 2, max: 8 },
+          setup: () => {},
+          phases: [],
+          onDeath: (ctx) => {
+            const alive = ctx.state.players.filter((p) => p.alive);
+            if (alive.length !== 1) return null;
+            ctx.dealDamage(alive[0]!.id, 3); // deferred: dropped by the verdict
+            return { winners: [alive[0]!.id] };
+          },
+        },
+      ],
+    };
+    const registry = buildRegistry([local]);
+    const state = initialState({
+      players: [
+        { id: "a", character: { id: "loc-hardy", maxHp: 4 } },
+        { id: "b", character: { id: "loc-frail", maxHp: 1 } },
+      ],
+      draw: [],
+      rng: seedRng(1),
+    });
+    const g = Game.forTest(state, registry, "loc-drop");
+    g._push(new DamageFrame("a", "b", 1));
+    g._pump();
+    expect(g.finished).toBe(true);
+    expect(g.winners).toEqual(["a"]);
+    expect(g.state.players.find((p) => p.id === "a")!.hp).toBe(4); // untouched
+    // only the killing blow ever applied; the onDeath damage never landed
+    expect(g.eventLog.filter((e) => e.t === "damage-applied")).toHaveLength(1);
+  });
+
+  it("a killer already dead when onDeath runs strands its reward cards", () => {
+    // Pins the DeathContext.killer caveat: a kills c, c's forced deathrattle
+    // kills a BEFORE c's cleanup frame reaches the mode hook (a's own death
+    // chain resolves first), so the hook's unguarded draw for ctx.killer
+    // lands 3 cards in dead a's hand where nothing ever recycles them.
+    // Documented behavior — modes must alive-check (see the bounty fixture).
+    const deaths: { dead: PlayerId; killer: PlayerId | null }[] = [];
+    const local: ContentModule = {
+      id: "loc-strand",
+      version: "0.0.0",
+      cards: [
+        {
+          id: "loc-pad",
+          type: "basic",
+          copies: Array.from({ length: 6 }, (_, i) => ({
+            suit: (["spade", "heart", "club", "diamond"] as const)[i % 4]!,
+            rank: i + 1,
+          })),
+          targets: { count: 0 },
+          playableWhen: () => false,
+          resolve: () => {},
+        },
+      ],
+      skills: [
+        {
+          id: "loc-avenge", // forced deathrattle: strikes back at a
+          at: "on-death",
+          forced: true,
+          when: (ctx) => ctx.dying?.player === ctx.owner,
+          effect: (ctx) => ctx.dealDamage("a", 1),
+        },
+      ],
+      characters: [
+        { id: "loc-frail", maxHp: 1, skills: [] },
+        { id: "loc-avenger", maxHp: 1, skills: ["loc-avenge"] },
+      ],
+      modes: [
+        {
+          id: "loc-strand",
+          seats: { min: 2, max: 8 },
+          setup: () => {},
+          phases: [],
+          onDeath: (ctx, dead) => {
+            deaths.push({ dead, killer: ctx.killer });
+            // deliberately unguarded: the trap under test
+            if (dead === "c" && ctx.killer) ctx.draw(ctx.killer, 3);
+            return null;
+          },
+        },
+      ],
+    };
+    const registry = buildRegistry([local]);
+    const state = initialState({
+      players: [
+        { id: "a", character: { id: "loc-frail", maxHp: 1 } },
+        { id: "b", character: { id: "loc-frail", maxHp: 1 } },
+        { id: "c", character: { id: "loc-avenger", maxHp: 1 } },
+      ],
+      draw: Array.from({ length: 6 }, (_, i) => ({
+        instanceId: i + 1,
+        defId: "loc-pad",
+        suit: (["spade", "heart", "club", "diamond"] as const)[i % 4]!,
+        rank: i + 1,
+      })),
+      rng: seedRng(1),
+    });
+    const g = Game.forTest(state, registry, "loc-strand");
+    g._push(new DamageFrame("a", "c", 1));
+    g._pump();
+    // a's cleanup ran BEFORE c's: the nested death chain resolves first
+    expect(deaths).toEqual([
+      { dead: "a", killer: "c" },
+      { dead: "c", killer: "a" },
+    ]);
+    const a = g.state.players.find((p) => p.id === "a")!;
+    expect(a.alive).toBe(false);
+    expect(a.hand).toHaveLength(3); // stranded in the corpse's hand
+    expect(g.state.draw).toHaveLength(3);
+    expect(g.state.discard).toHaveLength(0); // nothing returns them to circulation
+    expect(g.finished).toBe(false);
   });
 });

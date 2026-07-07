@@ -77,7 +77,13 @@ export interface ModeDef {
   // construction. Replay is artifact-based (config + commands re-runs
   // create, hence setup); the event log alone does not capture setup.
   setup: (state: GameState) => void;
-  // decide consequences of a death; game ends iff winners returned
+  // Decide consequences of a death; game ends iff winners returned.
+  // Contract: frames pushed by the SAME call that returns a verdict never
+  // run — the game-ended it triggers clears the stack in the pump.
+  // Synchronous emits (draw, moveCards, heal) complete; deferred effects
+  // (dealDamage, response windows, choices) are silently dropped. Re-entrant
+  // chains ARE supported: push frames and return null, and a later onDeath
+  // call delivers the verdict.
   onDeath: (ctx: DeathContext, dead: PlayerId) => { winners: PlayerId[] } | null;
 }
 

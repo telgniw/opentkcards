@@ -92,10 +92,22 @@ export interface PhaseContext extends EffectContext {
   enforceHandLimit(player: PlayerId, limit: number): void;
 }
 
+// Handed to ModeDef.onDeath after the dead player's zones were discarded.
+// `self` is bound to the DYING player, not an actor: every op must name its
+// player explicitly (ctx.draw(killer, 3)); implicit-self ops — equip,
+// dealDamage's default source — act as the corpse.
 export interface DeathContext extends EffectContext {
   // raw state access mirrors mode.setup's privileges: modes own roles and
-  // win conditions, which the filtered facade cannot express
+  // win conditions, which the filtered facade cannot express. Unlike setup
+  // (which runs before the event log starts), onDeath runs mid-log: state is
+  // READ-ONLY here by contract — never mutate it directly, all mutation goes
+  // through the ctx ops and the events they emit.
   readonly state: GameState;
+  // whoever dealt the killing blow; null for sourceless deaths. The killer
+  // may already be DEAD when the hook runs: a deathrattle in the victim's
+  // on-death queue can kill them before this cleanup frame reaches the mode.
+  // Rewards must check aliveness, or the cards strand permanently in a
+  // corpse's hand.
   readonly killer: PlayerId | null;
 }
 
