@@ -7,6 +7,9 @@ import {
   type GameState,
 } from "../src/state.js";
 import { seedRng } from "../src/rng.js";
+import { Game } from "../src/game.js";
+import { buildRegistry } from "../src/content.js";
+import { makeRulesQuery } from "../src/query.js";
 
 function card(id: number): CardInstance {
   return { instanceId: id, defId: "fx-blank", suit: "spade", rank: 1 };
@@ -119,5 +122,55 @@ describe("play-phase counters", () => {
     expect(s.turn!.playPhasePlays["fx-zap"]).toBe(2);
     applyEvent(s, { t: "turn-started", player: "b" });
     expect(s.turn!.playPhasePlays["fx-zap"]).toBeUndefined();
+  });
+
+  // a is active in the play phase; each zap starts in the stated zone
+  function abPlayPhase(): GameState {
+    const s = initialState({
+      players: [
+        { id: "a", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "b", character: { id: "fx-vanilla", maxHp: 4 } },
+      ],
+      draw: [],
+      rng: seedRng(1),
+    });
+    s.players[0]!.hand.push({ instanceId: 1, defId: "fx-zap", suit: "spade", rank: 5 });
+    s.players[1]!.hand.push({ instanceId: 2, defId: "fx-zap", suit: "spade", rank: 6 });
+    s.resolution.push({ instanceId: 3, defId: "fx-zap", suit: "spade", rank: 7 });
+    applyEvent(s, { t: "turn-started", player: "a" });
+    applyEvent(s, { t: "phase-started", player: "a", phase: "play" });
+    return s;
+  }
+
+  it("response play from a non-active player's hand does not count", () => {
+    const s = abPlayPhase();
+    applyEvent(s, { t: "cards-moved", cards: [2], from: { zone: "hand", owner: "b" }, to: { zone: "discard" }, reason: "response" });
+    expect(s.turn!.playPhasePlays["fx-zap"]).toBeUndefined();
+  });
+
+  it("response play outside the play phase does not count", () => {
+    const s = abPlayPhase();
+    applyEvent(s, { t: "phase-started", player: "a", phase: "discard" });
+    applyEvent(s, { t: "cards-moved", cards: [1], from: { zone: "hand", owner: "a" }, to: { zone: "discard" }, reason: "response" });
+    expect(s.turn!.playPhasePlays["fx-zap"]).toBeUndefined();
+  });
+
+  it("response-reason move from a non-hand zone does not count", () => {
+    const s = abPlayPhase();
+    applyEvent(s, { t: "cards-moved", cards: [3], from: { zone: "resolution" }, to: { zone: "discard" }, reason: "response" });
+    expect(s.turn!.playPhasePlays["fx-zap"]).toBeUndefined();
+  });
+
+  it("RulesQuery counters report uses/plays for the active player, zero otherwise", () => {
+    const s = abPlayPhase();
+    s.players[0]!.hand.push({ instanceId: 4, defId: "fx-zap", suit: "spade", rank: 8 });
+    applyEvent(s, { t: "cards-moved", cards: [1], from: { zone: "hand", owner: "a" }, to: { zone: "resolution" }, reason: "play" });
+    applyEvent(s, { t: "card-played", player: "a", card: 1, defId: "fx-zap", targets: ["b"] });
+    applyEvent(s, { t: "cards-moved", cards: [4], from: { zone: "hand", owner: "a" }, to: { zone: "discard" }, reason: "response" });
+    const q = makeRulesQuery(Game.forTest(s, buildRegistry([])));
+    expect(q.usesThisPlayPhase("a", "fx-zap")).toBe(1);
+    expect(q.playsThisPlayPhase("a", "fx-zap")).toBe(2);
+    expect(q.usesThisPlayPhase("b", "fx-zap")).toBe(0);
+    expect(q.playsThisPlayPhase("b", "fx-zap")).toBe(0);
   });
 });

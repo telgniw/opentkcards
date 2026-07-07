@@ -149,6 +149,8 @@ export function applyEvent(s: GameState, e: GameEvent): void {
       if (s.turn && s.turn.active === e.player) {
         s.turn.phase = e.phase;
       } else {
+        // defensive: unreachable in normal flow (every phase-started is
+        // preceded by the same player's turn-started)
         s.turn = {
           active: e.player,
           phase: e.phase,
