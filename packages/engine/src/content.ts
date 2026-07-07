@@ -42,6 +42,9 @@ export interface CardDef {
   // grants this trigger skill to the wearer while the card sits in their
   // equipment zone; fireTriggers scans equipment for these each seam
   grantsSkill?: string;
+  // rescue-capable: playable into a dying rescue window, restoring 1 toward
+  // the deficit; the play does not run resolve
+  rescue?: boolean;
 }
 
 export interface SkillDef {
@@ -165,6 +168,9 @@ export class Registry {
   }
   allCards(): CardDef[] {
     return [...this.cards.values()];
+  }
+  hasRescueCards(): boolean {
+    return [...this.cards.values()].some((c) => c.rescue === true);
   }
 }
 
