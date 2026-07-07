@@ -1,7 +1,7 @@
 import type { PlayerId } from "./events.js";
 import type { Game } from "./game.js";
-import { player } from "./state.js";
 import { effectiveDistance, attackRange } from "./distance.js";
+import { stateReaders } from "./readers.js";
 
 // Read-only facade for content rule predicates (playableWhen, target
 // filters). Deliberately does NOT expose GameState: predicates read through
@@ -17,21 +17,9 @@ export interface RulesQuery {
 }
 
 export function makeRulesQuery(g: Game): RulesQuery {
-  const counter = (
-    player: PlayerId,
-    defId: string,
-    map: "playPhaseUses" | "playPhasePlays",
-  ): number => {
-    const t = g.state.turn;
-    return t && t.active === player ? t[map][defId] ?? 0 : 0;
-  };
   return {
-    hpOf: (p) => player(g.state, p).hp,
-    maxHpOf: (p) => player(g.state, p).maxHp,
-    characterOf: (p) => player(g.state, p).character.id,
+    ...stateReaders(g),
     distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
     attackRange: (p) => attackRange(g.state, g.registry, p),
-    usesThisPlayPhase: (p, d) => counter(p, d, "playPhaseUses"),
-    playsThisPlayPhase: (p, d) => counter(p, d, "playPhasePlays"),
   };
 }

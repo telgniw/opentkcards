@@ -3,6 +3,7 @@ import type { Game } from "./game.js";
 import { player } from "./state.js";
 import { rngInt, shuffle } from "./rng.js";
 import { effectiveDistance } from "./distance.js";
+import { stateReaders } from "./readers.js";
 import { PlayLoopFrame } from "./play.js";
 import { DiscardToLimitFrame } from "./turn.js";
 import { ResponseWindowFrame, ChooseFrame } from "./respond.js";
@@ -82,12 +83,13 @@ export function makeEffectContext(
   self: PlayerId,
   contentId: string,
 ): EffectContext {
+  const readers = stateReaders(g);
   return {
     self,
     alivePlayers: () =>
       g.state.players.filter((p) => p.alive).map((p) => p.id),
     handOf: (id) => player(g.state, id).hand,
-    hpOf: (id) => player(g.state, id).hp,
+    hpOf: readers.hpOf,
     distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
     draw: (id, n) => drawCards(g, id, n),
     dealDamage: (target, amount, source) =>
@@ -113,6 +115,10 @@ export function makeEffectContext(
     equip: (card) => {
       const def = g.registry.card(card.defId);
       if (!def.slot) throw new Error(`equip: card ${card.defId} has no slot`);
+      // pre-guard before ANY emit: a content bug (equipping a card that is
+      // not mid-resolution) must fail before the unequip emit mutates state
+      if (!g.state.resolution.some((c) => c.instanceId === card.instanceId))
+        throw new Error(`equip: card ${card.defId} not in resolution`);
       const current = player(g.state, self).equipment.find(
         (c) => g.registry.card(c.defId).slot === def.slot,
       );
@@ -132,14 +138,11 @@ export function makeEffectContext(
         reason: "equip",
       });
     },
-    characterOf: (id) => player(g.state, id).character.id,
-    maxHpOf: (id) => player(g.state, id).maxHp,
+    characterOf: readers.characterOf,
+    maxHpOf: readers.maxHpOf,
     inResolution: (instanceId) =>
       g.state.resolution.some((c) => c.instanceId === instanceId),
-    playsThisPlayPhase: (id, defId) => {
-      const t = g.state.turn;
-      return t && t.active === id ? t.playPhasePlays[defId] ?? 0 : 0;
-    },
+    playsThisPlayPhase: readers.playsThisPlayPhase,
   };
 }
 
