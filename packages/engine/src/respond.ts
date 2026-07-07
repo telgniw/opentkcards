@@ -42,9 +42,10 @@ export class ResponseWindowFrame extends Frame {
         this.collected.push(card);
         if (this.collected.length >= (this.opts.count ?? 1)) {
           this.done = true;
-          // may push frames above us
+          // may push frames above us; hand out a copy so content cannot
+          // hold or mutate the frame's private array
           guardContent(this.contentId, "response-callback", () =>
-            this.opts.onPlayed(responder, this.collected),
+            this.opts.onPlayed(responder, [...this.collected]),
           );
           return;
         }
@@ -64,6 +65,7 @@ export class ResponseWindowFrame extends Frame {
       const p = player(g.state, responder);
       if (!p.alive) {
         this.idx++;
+        this.collected = []; // collected's lifetime is tied to idx: no carry-over
         continue;
       }
       const playable = guardContent(this.contentId, "response-accept", () =>

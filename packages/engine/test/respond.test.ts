@@ -243,6 +243,8 @@ describe("N-card response windows", () => {
       optionId: "respond:962",
     });
     expect(g.pending!.to).toBe("b");
+    // the only shield already left the hand: the re-ask is pass-only
+    expect(g.pending!.options.map((o) => o.id)).toEqual(["pass"]);
     g.submit({ player: "b", questionId: g.pending!.id, optionId: "pass" });
     expect(declined).toBe(1);
     expect(got).toEqual([]);
@@ -293,5 +295,7 @@ describe("N-card response windows", () => {
     });
     expect(got).toEqual([[964, 965]]);
     expect(declined).toBe(0);
+    // b's partial contribution stayed wasted in the discard pile
+    expect(g.state.discard.some((card) => card.instanceId === 963)).toBe(true);
   });
 });

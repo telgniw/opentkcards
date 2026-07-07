@@ -52,7 +52,7 @@ export interface ResponseWindowOptions {
   // wasted: the cards stay discarded and the responder counts as declined.
   count?: number; // default 1
   prompt: string;
-  onPlayed: (by: PlayerId, cards: CardInstance[]) => void;
+  onPlayed: (by: PlayerId, cards: readonly CardInstance[]) => void;
   onAllDeclined: () => void;
 }
 
