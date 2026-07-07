@@ -13,6 +13,11 @@ export class DamageFrame extends Frame {
   // apply stage re-reads it, and sets `applied` iff damage actually landed —
   // after-damage skills use that to tell landed damage from a no-op frame.
   readonly damage: DamagePayload;
+  // players the before-damage-applied seam has already been fired for, keyed
+  // by the target they were fired as. Breaks redirect cycles: once a player
+  // has had its turn as the target, a later redirect back onto it applies
+  // without asking again.
+  private firedFor = new Set<PlayerId>();
   constructor(
     source: PlayerId | null,
     target: PlayerId,
@@ -26,10 +31,18 @@ export class DamageFrame extends Frame {
   proceed(g: Game): void {
     if (this.stage === "before") {
       this.stage = "apply";
+      this.firedFor.add(this.damage.target);
       fireTriggers(g, "before-damage-applied", { damage: this.damage });
       return; // triggers may have pushed frames; they run first
     }
     if (this.stage === "apply") {
+      // a before trigger may have redirected the damage: give the new
+      // target's before-damage triggers their turn, once per player
+      if (!this.firedFor.has(this.damage.target)) {
+        this.firedFor.add(this.damage.target);
+        fireTriggers(g, "before-damage-applied", { damage: this.damage });
+        return;
+      }
       this.stage = "after";
       const t = player(g.state, this.damage.target);
       // no-op damage (dead target / zeroed amount) still reaches the after

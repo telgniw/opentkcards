@@ -64,6 +64,9 @@ export interface DamagePayload {
   // the card whose resolution dealt this damage; carried for content that
   // claims or inspects the causing card
   card?: CardInstance;
+  // set by a redirect trigger together with reassigning target; consumed by
+  // content that reacts to redirection (companion draw riders)
+  redirected?: { by: PlayerId };
 }
 
 export interface TriggerContext extends EffectContext {

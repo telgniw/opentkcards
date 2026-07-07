@@ -4,6 +4,7 @@ import { DamageFrame } from "../src/damage.js";
 import { buildRegistry, type ContentModule } from "../src/content.js";
 import { initialState } from "../src/state.js";
 import { seedRng } from "../src/rng.js";
+import type { PlayerId } from "../src/events.js";
 import { bareGame } from "./helpers.js";
 
 describe("damage pipeline", () => {
@@ -156,5 +157,114 @@ describe("damage cause card", () => {
     g._push(new DamageFrame("a", "b", 1));
     g._pump();
     expect(seen).toEqual([undefined]);
+  });
+});
+
+describe("damage redirect", () => {
+  // loc-deflect: forced before-damage on its owner; moves the damage to the
+  // first other alive player that is not the source, marking redirected.
+  // loc-watch: forced before-damage witness recording its owner.
+  // characters: loc-vanilla (none), loc-mirror (deflect), loc-canary (watch).
+  const redirectModule: ContentModule = {
+    id: "loc-redirect",
+    version: "0.0.0",
+    skills: [
+      {
+        id: "loc-deflect",
+        at: "before-damage-applied",
+        forced: true,
+        when: (ctx) => ctx.damage?.target === ctx.owner,
+        effect: (ctx) => {
+          deflectedBy.push(ctx.owner);
+          const other = ctx
+            .alivePlayers()
+            .find((p) => p !== ctx.owner && p !== ctx.damage!.source)!;
+          ctx.damage!.target = other;
+          ctx.damage!.redirected = { by: ctx.owner };
+        },
+      },
+      {
+        id: "loc-watch",
+        at: "before-damage-applied",
+        forced: true,
+        when: (ctx) => ctx.damage?.target === ctx.owner,
+        effect: (ctx) => {
+          redirectWitness.push(ctx.owner);
+        },
+      },
+    ],
+    characters: [
+      { id: "loc-vanilla", maxHp: 4, skills: [] },
+      { id: "loc-mirror", maxHp: 4, skills: ["loc-deflect"] },
+      { id: "loc-canary", maxHp: 4, skills: ["loc-watch"] },
+    ],
+    modes: [
+      {
+        id: "loc-redirect-mode",
+        seats: { min: 2, max: 8 },
+        setup: () => {},
+        phases: [],
+        onDeath: () => null,
+      },
+    ],
+  };
+  let redirectWitness: PlayerId[] = [];
+  let deflectedBy: PlayerId[] = [];
+
+  function redirectGame(characters: Record<string, string>): Game {
+    redirectWitness = [];
+    deflectedBy = [];
+    const registry = buildRegistry([redirectModule]);
+    const state = initialState({
+      players: Object.entries(characters).map(([id, character]) => ({
+        id,
+        character: { id: character, maxHp: 4 },
+      })),
+      draw: [],
+      rng: seedRng(1),
+    });
+    return Game.forTest(state, registry, "loc-redirect-mode");
+  }
+
+  it("re-fires before-damage for the new target; damage lands there", () => {
+    // Seat order is c-before-b (deliberately, not the narrative a/b/c order):
+    // fireTriggers builds one seat-ordered queue per call and "when" reads
+    // the live (mutable) target, so a player seated AFTER the redirector
+    // would see the redirected target for free within that same queue pass
+    // — that only proves queue continuation, not the redirect re-fire this
+    // test targets. Seating c BEFORE b means c's before-damage skill is
+    // already dequeued (and skipped, since target was still b) by the time
+    // b's deflect mutates the target, so c's single witness entry can only
+    // come from DamageFrame explicitly re-firing the seam for its new target.
+    const g = redirectGame({
+      a: "loc-vanilla",
+      c: "loc-canary",
+      b: "loc-mirror",
+    });
+    g._push(new DamageFrame("a", "b", 1));
+    g._pump();
+    const byId = (id: string) => g.state.players.find((p) => p.id === id)!;
+    expect(byId("b").hp).toBe(4); // b: deflected, undamaged
+    expect(byId("c").hp).toBe(3); // c: took the redirected hit
+    expect(redirectWitness).toEqual(["c"]);
+    const dmg = g.eventLog.find((e) => e.t === "damage-applied");
+    expect(dmg).toMatchObject({ source: "a", target: "c", amount: 1 });
+  });
+
+  it("a redirect cycle stops: each player's before stage fires at most once", () => {
+    // b and c both mirror; a damages b; b deflects to c; c's deflect would
+    // normally target b (alivePlayers().find(p != owner && p != source)
+    // picks b when owner is c and source is a), but b is already visited so
+    // the damage applies to b without re-asking b's before stage again.
+    const g = redirectGame({
+      a: "loc-vanilla",
+      b: "loc-mirror",
+      c: "loc-mirror",
+    });
+    g._push(new DamageFrame("a", "b", 1)); // would loop forever if unguarded
+    g._pump(); // completing at all proves the cycle terminated
+    expect(deflectedBy).toEqual(["b", "c"]); // each deflect ran exactly once
+    const applied = g.eventLog.filter((e) => e.t === "damage-applied");
+    expect(applied).toHaveLength(1); // damage landed exactly once
   });
 });
