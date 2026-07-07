@@ -51,4 +51,6 @@ export const ROLE = {
   traitor: "traitor",
 } as const;
 
-export const MODE = { hiddenRoles: "hidden-roles" } as const;
+export const MODE = {
+  hiddenRoles: "hidden-roles",
+} as const;
