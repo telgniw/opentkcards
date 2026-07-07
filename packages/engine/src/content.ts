@@ -113,7 +113,13 @@ export class Registry {
           throw new Error(`character ${c.id} references unknown skill ${s}`);
     }
     for (const s of this.skills.values()) {
-      if (s.at === undefined) continue; // passive: modifiers or a pure marker
+      if (s.at === undefined) {
+        // passive skills (modifiers or pure markers) carry no trigger fields;
+        // trigger fields without an 'at' would silently never fire
+        if (s.forced !== undefined || s.when !== undefined || s.effect !== undefined)
+          throw new Error(`skill ${s.id} sets forced/when/effect but no 'at'`);
+        continue;
+      }
       if (s.forced === undefined || s.when === undefined || s.effect === undefined)
         throw new Error(
           `skill ${s.id} sets 'at' but is missing forced/when/effect`,

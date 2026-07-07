@@ -22,6 +22,10 @@ export function seatDistance(
   return Math.max(1, Math.min(cw, ccw) + modifier);
 }
 
+// Deliberate policy, no alive-check: modifiers live where the pieces live.
+// Equipment modifiers stop at death cleanup automatically (the zone empties),
+// while character-skill modifiers persist so the dying player's own
+// deathrattle seam still computes honest distances.
 function modifiersOf(s: GameState, r: Registry, id: PlayerId): StatModifiers[] {
   const p = player(s, id);
   const out: StatModifiers[] = [];

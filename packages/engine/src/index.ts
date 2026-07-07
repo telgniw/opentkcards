@@ -38,4 +38,5 @@ export type { TimingPoint } from "./triggers.js";
 export type { PlayerView, SeatView } from "./view.js";
 export type { Agent, AgentAnswer } from "./agent.js";
 export type { RulesQuery } from "./query.js";
-export { effectiveDistance, attackRange } from "./distance.js";
+// effectiveDistance/attackRange are deliberately NOT exported: content reads
+// distance and range through the RulesQuery/EffectContext facades only.

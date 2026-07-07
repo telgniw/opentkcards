@@ -41,4 +41,37 @@ describe("modifier-aware distance", () => {
     state.players[0]!.equipment.push({ instanceId: 902, defId: "fx-longarm", suit: "spade", rank: 6 });
     expect(attackRange(state, registry, "a")).toBe(2);
   });
+
+  it("death cleanup drops equipment modifiers; skill modifiers persist", () => {
+    const { state, registry } = fourSeats();
+    // character-skill modifiers persist through death (deathrattle seam
+    // still computes honest distances): dead c keeps farsight, base 2 -> 1
+    state.players[2]!.alive = false;
+    expect(effectiveDistance(state, registry, "c", "a")).toBe(1);
+    // equipment stops at death cleanup automatically: the zone empties
+    const b = state.players[1]!;
+    b.equipment.push({ instanceId: 903, defId: "fx-mount-def", suit: "club", rank: 5 });
+    expect(effectiveDistance(state, registry, "a", "b")).toBe(2);
+    b.alive = false;
+    state.discard.push(...b.equipment.splice(0));
+    expect(effectiveDistance(state, registry, "a", "b")).toBe(1);
+  });
+
+  it("attack range takes the max contribution, not the sum", () => {
+    const { state, registry } = fourSeats();
+    state.players[0]!.equipment.push(
+      { instanceId: 904, defId: "fx-longarm", suit: "spade", rank: 6 },
+      { instanceId: 905, defId: "fx-longarm", suit: "spade", rank: 6 },
+    );
+    expect(attackRange(state, registry, "a")).toBe(2); // max(1, 2, 2), not 3
+  });
+
+  it("distance modifiers sum across pieces", () => {
+    const { state, registry } = fourSeats();
+    state.players[1]!.equipment.push(
+      { instanceId: 906, defId: "fx-mount-def", suit: "club", rank: 5 },
+      { instanceId: 907, defId: "fx-mount-def", suit: "club", rank: 5 },
+    );
+    expect(effectiveDistance(state, registry, "a", "b")).toBe(3); // 1 + 2
+  });
 });

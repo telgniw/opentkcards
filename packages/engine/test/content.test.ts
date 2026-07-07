@@ -104,6 +104,18 @@ describe("content registry", () => {
     ).toThrow(/fx-broken/);
   });
 
+  it("rejects trigger fields on a skill with no 'at'", () => {
+    expect(() =>
+      buildRegistry([
+        mod({
+          skills: [
+            { id: "x-dead", forced: true, when: () => true, effect: () => {} },
+          ],
+        }),
+      ]),
+    ).toThrow(/x-dead/);
+  });
+
   it("accepts a passive skill with no at/forced/when/effect", () => {
     const r = buildRegistry([
       mod({
