@@ -6,6 +6,11 @@ import { initialState } from "../src/state.js";
 import { seedRng } from "../src/rng.js";
 import { bareGame } from "./helpers.js";
 
+// spies for loc-witness; reset by rescueGame per test
+let witnessed: { applied: boolean; targetAlive: boolean; logLen: number }[] =
+  [];
+let currentGame: Game | null = null;
+
 const rescueModule: ContentModule = {
   id: "loc-rescue",
   version: "0.0.0",
@@ -21,10 +26,35 @@ const rescueModule: ContentModule = {
       ],
       targets: { count: 0 },
       playableWhen: () => false,
-      resolve: () => {},
+      // spy: a rescue play restores via the window itself and must never
+      // invoke resolve — every rescue play in this file would crash if it did
+      resolve: () => {
+        throw new Error("loc-tonic resolve must not run");
+      },
     },
   ],
-  characters: [{ id: "loc-vanilla", maxHp: 4, skills: [] }],
+  skills: [
+    {
+      // forced after-damage witness: pins that the after-damage seam runs
+      // only after the rescue window resolved (RescueFrame sits above
+      // DamageFrame), recording what it observes at fire time
+      id: "loc-witness",
+      at: "after-damage-applied",
+      forced: true,
+      when: (ctx) => ctx.damage !== undefined,
+      effect: (ctx) => {
+        witnessed.push({
+          applied: ctx.damage!.applied,
+          targetAlive: ctx.alivePlayers().includes(ctx.damage!.target),
+          logLen: currentGame!.eventLog.length,
+        });
+      },
+    },
+  ],
+  characters: [
+    { id: "loc-vanilla", maxHp: 4, skills: [] },
+    { id: "loc-watcher", maxHp: 4, skills: ["loc-witness"] },
+  ],
   modes: [
     {
       id: "loc-rescue-mode",
@@ -40,17 +70,20 @@ function tonic(id: number, rank: number) {
   return { instanceId: id, defId: "loc-tonic", suit: "heart" as const, rank };
 }
 
-function rescueGame(ids: string[]): Game {
+function rescueGame(ids: string[], characters?: string[]): Game {
+  witnessed = [];
   const registry = buildRegistry([rescueModule]);
   const state = initialState({
-    players: ids.map((id) => ({
-      id,
-      character: { id: "loc-vanilla", maxHp: 4 },
-    })),
+    players: ids.map((id, i) => {
+      const ch = registry.character(characters?.[i] ?? "loc-vanilla");
+      return { id, character: { id: ch.id, maxHp: ch.maxHp } };
+    }),
     draw: [],
     rng: seedRng(1),
   });
-  return Game.forTest(state, registry, "loc-rescue-mode");
+  const g = Game.forTest(state, registry, "loc-rescue-mode");
+  currentGame = g;
+  return g;
 }
 
 describe("dying rescue window", () => {
@@ -129,6 +162,96 @@ describe("dying rescue window", () => {
     expect(
       g.eventLog.find((e) => e.t === "player-died"),
     ).toMatchObject({ player: "a" });
+  });
+
+  it("after-damage triggers fire only after the rescue window resolves, on save and death paths", () => {
+    // save path: b (watcher) rescues a; the witness must observe the outcome
+    let g = rescueGame(["a", "b"], ["loc-vanilla", "loc-watcher"]);
+    g.state.players[0]!.hp = 1;
+    g.state.players[1]!.hand.push(tonic(970, 3));
+    g._push(new DamageFrame("b", "a", 1));
+    g._pump();
+    expect(witnessed).toEqual([]); // seam has not fired while the window is open
+    g.submit({ player: "a", questionId: g.pending!.id, optionId: "pass" });
+    expect(witnessed).toEqual([]);
+    g.submit({ player: "b", questionId: g.pending!.id, optionId: "respond:970" });
+    expect(witnessed).toHaveLength(1);
+    // applied stays true through a save; the survivor is alive at the seam
+    expect(witnessed[0]).toMatchObject({ applied: true, targetAlive: true });
+    expect(g.eventLog.some((e) => e.t === "player-died")).toBe(false);
+
+    // death path: everyone passes; the witness fires after the on-death seam
+    g = rescueGame(["a", "b"], ["loc-vanilla", "loc-watcher"]);
+    g.state.players[0]!.hp = 1;
+    g._push(new DamageFrame("b", "a", 1));
+    g._pump();
+    g.submit({ player: "a", questionId: g.pending!.id, optionId: "pass" });
+    expect(witnessed).toEqual([]);
+    g.submit({ player: "b", questionId: g.pending!.id, optionId: "pass" });
+    expect(witnessed).toHaveLength(1);
+    expect(witnessed[0]).toMatchObject({ applied: true, targetAlive: false });
+    // player-died was already in the log when the witness fired: the whole
+    // death seam (declaration + deathrattles + cleanup) precedes after-damage
+    const diedIdx = g.eventLog.findIndex((e) => e.t === "player-died");
+    expect(diedIdx).toBeGreaterThanOrEqual(0);
+    expect(diedIdx).toBeLessThan(witnessed[0]!.logLen);
+  });
+
+  it("responders cycle in seat order starting at the dying player, wrapping", () => {
+    const g = rescueGame(["a", "b", "c", "d"]);
+    const c = g.state.players[2]!;
+    c.hp = 1;
+    g._push(new DamageFrame(null, "c", 1));
+    g._pump();
+    const asked: string[] = [];
+    while (g.pending) {
+      asked.push(g.pending.to);
+      g.submit({
+        player: g.pending.to,
+        questionId: g.pending.id,
+        optionId: "pass",
+      });
+    }
+    expect(asked).toEqual(["c", "d", "a", "b"]);
+    expect(c.alive).toBe(false);
+  });
+
+  it("the dying player can rescue themselves; nobody else is asked", () => {
+    const g = rescueGame(["a", "b"]);
+    const a = g.state.players[0]!;
+    a.hp = 1;
+    a.hand.push(tonic(972, 6));
+    g._push(new DamageFrame("b", "a", 1));
+    g._pump();
+    expect(g.pending?.to).toBe("a");
+    g.submit({ player: "a", questionId: g.pending!.id, optionId: "respond:972" });
+    expect(g.pending).toBeNull();
+    expect(a.alive).toBe(true);
+    expect(a.hp).toBe(1);
+    // exactly one question was ever asked, and it went to the dying player
+    const askedTo = g.eventLog.flatMap((e) =>
+      e.t === "question-asked" ? [e.question.to] : [],
+    );
+    expect(askedTo).toEqual(["a"]);
+  });
+
+  it("a rescue play never invokes the card's resolve (which throws if called)", () => {
+    const g = rescueGame(["a", "b"]);
+    const a = g.state.players[0]!;
+    a.hp = 1;
+    g.state.players[1]!.hand.push(tonic(973, 4));
+    g._push(new DamageFrame("b", "a", 1));
+    g._pump();
+    g.submit({ player: "a", questionId: g.pending!.id, optionId: "pass" });
+    const result = g.submit({
+      player: "b",
+      questionId: g.pending!.id,
+      optionId: "respond:973",
+    });
+    expect(result.ok).toBe(true); // loc-tonic's resolve throws; nothing threw
+    expect(g.crashed).toBe(false);
+    expect(a.alive).toBe(true);
+    expect(a.hp).toBe(1);
   });
 
   it("without any rescue-capable def in the registry, death is immediate", () => {
