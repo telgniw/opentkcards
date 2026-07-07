@@ -16,7 +16,11 @@ export interface EffectContext {
   hpOf(player: PlayerId): number;
   distance(from: PlayerId, to: PlayerId): number;
   draw(player: PlayerId, n: number): void;
-  dealDamage(target: PlayerId, amount: number, source?: PlayerId): void;
+  dealDamage(
+    target: PlayerId,
+    amount: number,
+    opts?: { source?: PlayerId; card?: CardInstance },
+  ): void;
   moveCards(cards: number[], from: ZoneRef, to: ZoneRef, reason: string): void;
   openResponseWindow(opts: ResponseWindowOptions): void;
   chooseOption(
@@ -53,6 +57,9 @@ export interface DamagePayload {
   target: PlayerId;
   amount: number; // mutable in before-damage-applied triggers
   applied: boolean; // true iff damage actually landed (after-damage seam)
+  // the card whose resolution dealt this damage; carried for content that
+  // claims or inspects the causing card
+  card?: CardInstance;
 }
 
 export interface TriggerContext extends EffectContext {
@@ -92,8 +99,8 @@ export function makeEffectContext(
     hpOf: readers.hpOf,
     distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
     draw: (id, n) => drawCards(g, id, n),
-    dealDamage: (target, amount, source) =>
-      g._push(new DamageFrame(source ?? self, target, amount)),
+    dealDamage: (target, amount, opts) =>
+      g._push(new DamageFrame(opts?.source ?? self, target, amount, opts?.card)),
     moveCards: (cards, from, to, reason) =>
       g._emit({ t: "cards-moved", cards, from, to, reason }),
     openResponseWindow: (opts) =>

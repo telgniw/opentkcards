@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { Game } from "../src/game.js";
 import { DamageFrame } from "../src/damage.js";
+import { buildRegistry, type ContentModule } from "../src/content.js";
+import { initialState } from "../src/state.js";
+import { seedRng } from "../src/rng.js";
 import { bareGame } from "./helpers.js";
 
 describe("damage pipeline", () => {
@@ -68,5 +72,89 @@ describe("damage pipeline", () => {
     g._pump();
     expect(g.finished).toBe(true);
     expect(g.eventLog.filter((e) => e.t === "game-ended")).toHaveLength(1);
+  });
+});
+
+describe("damage cause card", () => {
+  it("before-damage triggers see the card that dealt the damage", () => {
+    const seen: string[] = [];
+    const local: ContentModule = {
+      id: "loc-cause", version: "0.0.0",
+      cards: [{
+        id: "loc-hit", type: "basic", copies: [{ suit: "spade", rank: 9 }],
+        targets: { count: 1 },
+        resolve: (ctx, targets, card) => ctx.dealDamage(targets[0]!, 1, { card }),
+      }],
+      skills: [{
+        id: "loc-witness", at: "before-damage-applied", forced: true,
+        when: (ctx) => ctx.damage?.target === ctx.owner,
+        effect: (ctx) => { seen.push(ctx.damage!.card?.defId ?? "none"); },
+      }],
+      characters: [
+        { id: "loc-vanilla", maxHp: 4, skills: [] },
+        { id: "loc-watcher", maxHp: 4, skills: ["loc-witness"] },
+      ],
+      modes: [{
+        id: "loc-mode", seats: { min: 2, max: 2 }, setup: () => {},
+        phases: [{ id: "play", run: (ctx, p) => ctx.playLoop(p) }],
+        onDeath: () => null,
+      }],
+    };
+    // find a seed where "a" holds loc-hit in the opening hand
+    let g: Game | null = null;
+    for (let seed = 1; seed < 200; seed++) {
+      const cand = Game.create({
+        content: [local], mode: "loc-mode",
+        players: [{ id: "a", character: "loc-vanilla" }, { id: "b", character: "loc-watcher" }],
+        seed, startingHandSize: 1,
+      });
+      if (cand.viewFor("a").yourHand.some((c) => c.defId === "loc-hit")) { g = cand; break; }
+    }
+    expect(g).not.toBeNull();
+    const q = g!.pending!;
+    const opt = q.options.find((o) => o.id.startsWith("play:"))!;
+    expect(opt).toBeDefined();
+    g!.submit({ player: "a", questionId: q.id, optionId: opt.id });
+    expect(seen).toEqual(["loc-hit"]);
+  });
+
+  it("damage without a cause card leaves the field undefined", () => {
+    const seen: (string | undefined)[] = [];
+    // Local module (not fixtures.ts): needs a before-damage witness skill
+    // that records ctx.damage.card, distinct from loc-witness above.
+    const local: ContentModule = {
+      id: "loc-cause-bare",
+      version: "0.0.0",
+      skills: [{
+        id: "loc-watch",
+        at: "before-damage-applied",
+        forced: true,
+        when: (ctx) => ctx.damage !== undefined,
+        effect: (ctx) => { seen.push(ctx.damage!.card?.defId); },
+      }],
+      characters: [
+        { id: "loc-bare-vanilla", maxHp: 4, skills: [] },
+        { id: "loc-bare-watcher", maxHp: 4, skills: ["loc-watch"] },
+      ],
+      modes: [{
+        id: "loc-bare-mode", seats: { min: 2, max: 2 }, setup: () => {},
+        phases: [], onDeath: () => null,
+      }],
+    };
+    const registry = buildRegistry([local]);
+    const state = initialState({
+      players: [
+        { id: "a", character: { id: "loc-bare-vanilla", maxHp: 4 } },
+        { id: "b", character: { id: "loc-bare-watcher", maxHp: 4 } },
+      ],
+      draw: [],
+      rng: seedRng(1),
+    });
+    const g = Game.forTest(state, registry, "loc-bare-mode");
+    // drive a bare DamageFrame (no card) directly, same technique as
+    // "damage pipeline" above; loc-watch (owned by "b") witnesses it
+    g._push(new DamageFrame("a", "b", 1));
+    g._pump();
+    expect(seen).toEqual([undefined]);
   });
 });
