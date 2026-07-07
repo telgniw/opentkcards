@@ -109,28 +109,28 @@ export const fixtures: ContentModule = {
     {
       id: "fx-mount-def",
       type: "equipment",
+      slot: "mount-defense",
       copies: [{ suit: "club", rank: 5 }],
       targets: { count: 0 },
-      playableWhen: () => false, // deck filler for now; playable later
-      resolve: () => {},
+      resolve: (ctx, _t, card) => ctx.equip(card),
       modifiers: { distanceFromOthers: 1 },
     },
     {
       id: "fx-mount-off",
       type: "equipment",
+      slot: "mount-offense",
       copies: [{ suit: "diamond", rank: 1 }],
       targets: { count: 0 },
-      playableWhen: () => false, // deck filler for now; playable later
-      resolve: () => {},
+      resolve: (ctx, _t, card) => ctx.equip(card),
       modifiers: { distanceToOthers: -1 },
     },
     {
       id: "fx-longarm",
       type: "equipment",
+      slot: "weapon",
       copies: [{ suit: "spade", rank: 6 }],
       targets: { count: 0 },
-      playableWhen: () => false, // deck filler for now; playable later
-      resolve: () => {},
+      resolve: (ctx, _t, card) => ctx.equip(card),
       modifiers: { attackRange: 2 },
     },
     // 24 blank cards so draw/discard/reshuffle have material to work with

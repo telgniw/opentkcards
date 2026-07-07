@@ -24,6 +24,8 @@ export interface StatModifiers {
   attackRange?: number;
 }
 
+export type EquipSlot = "weapon" | "armor" | "mount-defense" | "mount-offense";
+
 export interface CardDef {
   id: string;
   type: "basic" | "trick" | "equipment";
@@ -34,6 +36,9 @@ export interface CardDef {
   resolve: (ctx: EffectContext, targets: PlayerId[], card: CardInstance) => void;
   // meaningful while the card is equipped
   modifiers?: StatModifiers;
+  // required for type "equipment" (validated below); ctx.equip uses this to
+  // find and discard whatever currently occupies the slot
+  slot?: EquipSlot;
 }
 
 export interface SkillDef {
@@ -105,6 +110,12 @@ export class Registry {
   }
 
   validate(): void {
+    for (const c of this.cards.values()) {
+      if (c.type === "equipment" && !c.slot)
+        throw new Error(`equipment card ${c.id} needs a slot`);
+      if (c.type !== "equipment" && c.slot)
+        throw new Error(`non-equipment card ${c.id} declares a slot`);
+    }
     for (const c of this.characters.values()) {
       if (new Set(c.skills).size !== c.skills.length)
         throw new Error(`character ${c.id} lists a skill twice`);

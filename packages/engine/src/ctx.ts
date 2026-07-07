@@ -1,7 +1,7 @@
 import type { CardInstance, PlayerId, ZoneRef } from "./events.js";
 import type { Game } from "./game.js";
 import { player } from "./state.js";
-import { shuffle } from "./rng.js";
+import { rngInt, shuffle } from "./rng.js";
 import { effectiveDistance } from "./distance.js";
 import { PlayLoopFrame } from "./play.js";
 import { DiscardToLimitFrame } from "./turn.js";
@@ -24,6 +24,19 @@ export interface EffectContext {
     choices: { id: string; label: string }[],
     onChosen: (id: string) => void,
   ): void;
+  heal(player: PlayerId, amount: number): void;
+  // deterministic blind pick from a hand; null when empty. Consumes state.rng.
+  randomHandCard(player: PlayerId): CardInstance | null;
+  // move an equipment card from resolution into self's matching slot,
+  // discarding the current occupant of that slot first
+  equip(card: CardInstance): void;
+  // read helpers so trigger/effect code can express conditions without
+  // touching state: character id, max hp, in-resolution check, and the
+  // play-phase counter (mirrors RulesQuery.playsThisPlayPhase)
+  characterOf(player: PlayerId): string;
+  maxHpOf(player: PlayerId): number;
+  inResolution(instanceId: number): boolean;
+  playsThisPlayPhase(player: PlayerId, defId: string): number;
 }
 
 export interface ResponseWindowOptions {
@@ -85,6 +98,48 @@ export function makeEffectContext(
       g._push(new ResponseWindowFrame(opts, contentId)),
     chooseOption: (id, prompt, choices, onChosen) =>
       g._push(new ChooseFrame(id, prompt, choices, onChosen, contentId)),
+    heal: (id, amount) => {
+      const p = player(g.state, id);
+      if (!p.alive || amount <= 0) return;
+      const healed = Math.min(p.maxHp, p.hp + amount);
+      if (healed === p.hp) return;
+      g._emit({ t: "hp-changed", player: id, delta: healed - p.hp, hp: healed });
+    },
+    randomHandCard: (id) => {
+      const hand = player(g.state, id).hand;
+      if (hand.length === 0) return null;
+      return hand[rngInt(g.state.rng, hand.length)]!;
+    },
+    equip: (card) => {
+      const def = g.registry.card(card.defId);
+      if (!def.slot) throw new Error(`equip: card ${card.defId} has no slot`);
+      const current = player(g.state, self).equipment.find(
+        (c) => g.registry.card(c.defId).slot === def.slot,
+      );
+      if (current)
+        g._emit({
+          t: "cards-moved",
+          cards: [current.instanceId],
+          from: { zone: "equipment", owner: self },
+          to: { zone: "discard" },
+          reason: "unequip",
+        });
+      g._emit({
+        t: "cards-moved",
+        cards: [card.instanceId],
+        from: { zone: "resolution" },
+        to: { zone: "equipment", owner: self },
+        reason: "equip",
+      });
+    },
+    characterOf: (id) => player(g.state, id).character.id,
+    maxHpOf: (id) => player(g.state, id).maxHp,
+    inResolution: (instanceId) =>
+      g.state.resolution.some((c) => c.instanceId === instanceId),
+    playsThisPlayPhase: (id, defId) => {
+      const t = g.state.turn;
+      return t && t.active === id ? t.playPhasePlays[defId] ?? 0 : 0;
+    },
   };
 }
 
