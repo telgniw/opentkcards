@@ -39,6 +39,9 @@ export interface CardDef {
   // required for type "equipment" (validated below); ctx.equip uses this to
   // find and discard whatever currently occupies the slot
   slot?: EquipSlot;
+  // grants this trigger skill to the wearer while the card sits in their
+  // equipment zone; fireTriggers scans equipment for these each seam
+  grantsSkill?: string;
 }
 
 export interface SkillDef {
@@ -116,6 +119,9 @@ export class Registry {
       if (c.type !== "equipment" && c.slot)
         throw new Error(`non-equipment card ${c.id} declares a slot`);
     }
+    for (const c of this.cards.values())
+      if (c.grantsSkill && !this.skills.has(c.grantsSkill))
+        throw new Error(`card ${c.id} grants unknown skill ${c.grantsSkill}`);
     for (const c of this.characters.values()) {
       if (new Set(c.skills).size !== c.skills.length)
         throw new Error(`character ${c.id} lists a skill twice`);

@@ -20,14 +20,24 @@ export type TriggerData = Partial<
   Pick<TriggerContext, "damage" | "playedCard" | "dying">
 >;
 
+interface EligibleSkill {
+  owner: PlayerId;
+  skillId: string;
+  // set when this skill is granted by an equipped card rather than the
+  // character sheet; carries the granting card's instanceId so the queue can
+  // re-check the card is still equipped before firing
+  viaEquip?: number;
+}
+
 export function fireTriggers(g: Game, at: TimingPoint, data: TriggerData): void {
   // Ordering is replay-critical: seat order starting from the turn's active
   // player (before the first turn: seat 0 — arbitrary but deterministic);
-  // one character's skills fire in their skills-array order.
+  // one character's skills fire in their skills-array order, then that
+  // player's equipment-granted skills in equipment-zone order.
   const actor = g.state.turn?.active ?? g.state.players[0]!.id;
   const start = g.state.players.findIndex((p) => p.id === actor);
   const n = g.state.players.length;
-  const eligible: { owner: PlayerId; skillId: string }[] = [];
+  const eligible: EligibleSkill[] = [];
   for (let k = 0; k < n; k++) {
     const p = g.state.players[(start + k) % n]!;
     // the dying player's own deathrattle still fires on the on-death seam
@@ -39,6 +49,13 @@ export function fireTriggers(g: Game, at: TimingPoint, data: TriggerData): void 
       if (skill.at !== at) continue;
       eligible.push({ owner: p.id, skillId });
     }
+    for (const c of p.equipment) {
+      const granted = g.registry.card(c.defId).grantsSkill;
+      if (!granted) continue;
+      const skill = g.registry.skill(granted);
+      if (skill.at !== at) continue;
+      eligible.push({ owner: p.id, skillId: granted, viaEquip: c.instanceId });
+    }
   }
   if (eligible.length > 0) g._push(new TriggerQueueFrame(at, eligible, data));
 }
@@ -47,7 +64,7 @@ class TriggerQueueFrame extends Frame {
   private idx = 0;
   constructor(
     private at: TimingPoint,
-    private queue: { owner: PlayerId; skillId: string }[],
+    private queue: EligibleSkill[],
     private data: TriggerData,
   ) {
     super();
@@ -57,11 +74,23 @@ class TriggerQueueFrame extends Frame {
     return { ...makeEffectContext(g, owner, contentId), owner, ...this.data };
   }
 
+  // the granting card left the wearer's equipment zone between the offer
+  // and the answer (or between enqueue and dequeue): the skill's source is
+  // gone, so it fizzles instead of firing
+  private grantGone(g: Game, item: EligibleSkill): boolean {
+    return (
+      item.viaEquip !== undefined &&
+      !player(g.state, item.owner).equipment.some(
+        (c) => c.instanceId === item.viaEquip,
+      )
+    );
+  }
+
   proceed(g: Game, answer?: ChosenAction): void {
     if (answer && answer.type === "choose") {
       const item = this.queue[this.idx]!;
       this.idx++;
-      if (answer.value === "yes")
+      if (answer.value === "yes" && !this.grantGone(g, item))
         guardContent(item.skillId, "skill-effect", () =>
           // non-null: this skill was only offered because it was queued in
           // fireTriggers, which filters to skill.at === at; validate()
@@ -79,6 +108,10 @@ class TriggerQueueFrame extends Frame {
       if (!player(g.state, item.owner).alive && !dyingSelf) {
         this.idx++;
         continue;
+      }
+      if (this.grantGone(g, item)) {
+        this.idx++;
+        continue; // the granting card left the slot mid-queue
       }
       const skill = g.registry.skill(item.skillId);
       const ctx = this.ctxFor(g, item.owner, item.skillId);

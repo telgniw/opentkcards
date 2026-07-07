@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
 import { DamageFrame } from "../src/damage.js";
 import { fireTriggers } from "../src/triggers.js";
+import { buildRegistry, type ContentModule } from "../src/content.js";
+import { initialState } from "../src/state.js";
+import { seedRng } from "../src/rng.js";
 import { bareGame } from "./helpers.js";
 import { fixtures } from "./fixtures.js";
 
@@ -116,5 +119,105 @@ describe("triggers", () => {
     // cleanup still happened, after the seam
     expect(g.state.players[1]!.hand).toHaveLength(0);
     expect(g.state.discard.some((c) => c.instanceId === 99)).toBe(true);
+  });
+});
+
+describe("equipment-granted triggers", () => {
+  it("fires the granted skill while equipped and stops when the card leaves", () => {
+    const g = bareGame(["p1", "p2"]);
+    const wearer = g.state.players[0]!;
+    wearer.equipment.push({ instanceId: 950, defId: "fx-plate", suit: "club", rank: 2 });
+    g._push(new DamageFrame(null, wearer.id, 2));
+    g._pump();
+    expect(wearer.hp).toBe(3); // fx-tough (granted) reduced 2 to 1
+    // remove the armor; next damage lands in full
+    wearer.equipment.pop();
+    g.state.discard.push({ instanceId: 950, defId: "fx-plate", suit: "club", rank: 2 });
+    g._push(new DamageFrame(null, wearer.id, 2));
+    g._pump();
+    expect(wearer.hp).toBe(1);
+  });
+});
+
+// Local module (not fixtures.ts): needs an optional skill granted by
+// equipment, distinct from fx-tough's forced/before-damage shape.
+const fizzleModule: ContentModule = {
+  id: "fizz",
+  version: "0.0.1",
+  cards: [
+    {
+      id: "fizz-armor",
+      type: "equipment",
+      slot: "armor",
+      copies: [{ suit: "club", rank: 2 }],
+      targets: { count: 0 },
+      resolve: (ctx, _t, card) => ctx.equip(card),
+      grantsSkill: "fizz-guard",
+    },
+    {
+      id: "fizz-blank",
+      type: "basic",
+      copies: [{ suit: "spade", rank: 1 }],
+      targets: { count: 0 },
+      playableWhen: () => false,
+      resolve: () => {},
+    },
+  ],
+  skills: [
+    {
+      id: "fizz-guard", // optional: after any damage resolves, owner may draw 1
+      at: "after-damage-applied",
+      forced: false,
+      when: (ctx) => ctx.damage !== undefined,
+      effect: (ctx) => ctx.draw(ctx.owner, 1),
+    },
+  ],
+  characters: [{ id: "fizz-vanilla", maxHp: 4, skills: [] }],
+  modes: [
+    {
+      id: "fizz-mode",
+      seats: { min: 2, max: 2 },
+      setup: () => {},
+      phases: [],
+      onDeath: () => null,
+    },
+  ],
+};
+
+function fizzleGame(): Game {
+  const registry = buildRegistry([fizzleModule]);
+  const state = initialState({
+    players: [
+      { id: "a", character: { id: "fizz-vanilla", maxHp: 4 } },
+      { id: "b", character: { id: "fizz-vanilla", maxHp: 4 } },
+    ],
+    draw: [{ instanceId: 500, defId: "fizz-blank", suit: "spade", rank: 1 }],
+    rng: seedRng(1),
+  });
+  return Game.forTest(state, registry, "fizz-mode");
+}
+
+describe("equipment-granted triggers - mid-queue fizzle", () => {
+  it("optional granted skill fizzles when its equipment leaves before the answer resolves", () => {
+    const g = fizzleGame();
+    const wearer = g.state.players[0]!;
+    wearer.equipment.push({ instanceId: 900, defId: "fizz-armor", suit: "club", rank: 2 });
+    g._push(new DamageFrame(null, wearer.id, 1));
+    g._pump();
+    expect(g.pending?.kind).toBe("skill-offer");
+    expect(g.pending?.to).toBe(wearer.id);
+    const handBefore = wearer.hand.length;
+    // test scaffolding: the armor leaves the equipment zone between the
+    // offer and the answer (e.g. discarded by a response in between)
+    wearer.equipment.pop();
+    g.state.discard.push({ instanceId: 900, defId: "fizz-armor", suit: "club", rank: 2 });
+    const q = g.pending!;
+    const yes = q.options.find(
+      (o) => o.action.type === "choose" && o.action.value === "yes",
+    )!;
+    const result = g.submit({ player: wearer.id, questionId: q.id, optionId: yes.id });
+    expect(result.ok).toBe(true);
+    expect(wearer.hand.length).toBe(handBefore); // fizzled: no draw happened
+    expect(g.pending).toBeNull(); // queue drained cleanly, no crash
   });
 });

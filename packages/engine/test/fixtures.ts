@@ -133,6 +133,15 @@ export const fixtures: ContentModule = {
       resolve: (ctx, _t, card) => ctx.equip(card),
       modifiers: { attackRange: 2 },
     },
+    {
+      id: "fx-plate", // grants fx-tough to its wearer while equipped
+      type: "equipment",
+      slot: "armor",
+      copies: [{ suit: "club", rank: 2 }],
+      targets: { count: 0 },
+      resolve: (ctx, _t, card) => ctx.equip(card),
+      grantsSkill: "fx-tough",
+    },
     // 24 blank cards so draw/discard/reshuffle have material to work with
     {
       id: "fx-blank",
