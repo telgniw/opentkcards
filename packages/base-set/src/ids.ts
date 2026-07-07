@@ -1,0 +1,54 @@
+export const CARD = {
+  attack: "attack",
+  dodge: "dodge",
+  heal: "heal",
+  trickNegate: "trick-negate",
+  drawTwo: "draw-two",
+  forcedDiscard: "forced-discard",
+  cardTheft: "card-theft",
+  duel: "duel",
+  massAttackMelee: "mass-attack-melee",
+  massAttackRanged: "mass-attack-ranged",
+  weaponRange2: "weapon-range-2",
+  armorBlackGuard: "armor-black-guard",
+  mountPlusOne: "mount-plus-one",
+  mountMinusOne: "mount-minus-one",
+} as const;
+
+export const SKILL = {
+  unlimitedAttack: "unlimited-attack",
+  healOnDamageDealt: "heal-on-damage-dealt",
+  drawOnTrick: "draw-on-trick",
+  unlimitedTrickRange: "unlimited-trick-range",
+  doubleResponse: "double-response",
+  damageRedirect: "damage-redirect",
+  damageRedirectDraw: "damage-redirect-draw",
+  skipDiscard: "skip-discard",
+  claimDamageCard: "claim-damage-card",
+  claimSourceCard: "claim-source-card",
+  drawTwoDistribute: "draw-two-distribute",
+  distanceMinusOne: "distance-minus-one",
+  blackGuard: "black-guard",
+} as const;
+
+export const CHARACTER = {
+  berserker: "berserker",
+  reaver: "reaver",
+  artificer: "artificer",
+  warlord: "warlord",
+  deflector: "deflector",
+  abstainer: "abstainer",
+  usurper: "usurper",
+  schemer: "schemer",
+  prodigy: "prodigy",
+  horseman: "horseman",
+} as const;
+
+export const ROLE = {
+  leader: "leader",
+  guardian: "guardian",
+  rebel: "rebel",
+  traitor: "traitor",
+} as const;
+
+export const MODE = { hiddenRoles: "hidden-roles" } as const;
