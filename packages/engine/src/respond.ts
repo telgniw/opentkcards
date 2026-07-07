@@ -1,7 +1,7 @@
 import { Frame } from "./frames.js";
 import type { Game } from "./game.js";
 import type { ChosenAction } from "./questions.js";
-import type { PlayerId } from "./events.js";
+import type { CardInstance, PlayerId } from "./events.js";
 import type { ResponseWindowOptions } from "./ctx.js";
 import { player } from "./state.js";
 import { guardContent } from "./errors.js";
@@ -9,6 +9,9 @@ import { guardContent } from "./errors.js";
 export class ResponseWindowFrame extends Frame {
   private idx = 0;
   private done = false;
+  // cards the current responder has contributed toward opts.count so far;
+  // reset whenever the responder passes (a partial contribution is wasted)
+  private collected: CardInstance[] = [];
   // contentId: content id that opened the window; throws inside its accept
   // filter and callbacks are attributed to it
   constructor(
@@ -36,14 +39,22 @@ export class ResponseWindowFrame extends Frame {
           to: { zone: "discard" },
           reason: "response",
         });
-        this.done = true;
-        // may push frames above us
-        guardContent(this.contentId, "response-callback", () =>
-          this.opts.onPlayed(responder, card),
-        );
-        return;
+        this.collected.push(card);
+        if (this.collected.length >= (this.opts.count ?? 1)) {
+          this.done = true;
+          // may push frames above us
+          guardContent(this.contentId, "response-callback", () =>
+            this.opts.onPlayed(responder, this.collected),
+          );
+          return;
+        }
+        // demand not yet met: fall through and re-ask the same responder
+        // (idx unchanged); the ask loop below rebuilds options from their
+        // remaining hand, so the played card cannot be offered again
+      } else {
+        this.idx++; // pass: move to next responder
+        this.collected = []; // wasted: a partial contribution does not carry over
       }
-      this.idx++; // pass: move to next responder
     }
     // ask every alive responder in turn, whether or not they currently hold
     // an accepted card — "declining" is a real choice, not just an artifact

@@ -47,8 +47,12 @@ export interface EffectContext {
 export interface ResponseWindowOptions {
   responders: PlayerId[]; // asked in this order
   accept: (card: CardInstance) => boolean;
+  // cards the CURRENT responder must play for the window to count as
+  // answered (classic double-demand semantics). A partial contribution is
+  // wasted: the cards stay discarded and the responder counts as declined.
+  count?: number; // default 1
   prompt: string;
-  onPlayed: (by: PlayerId, card: CardInstance) => void;
+  onPlayed: (by: PlayerId, cards: CardInstance[]) => void;
   onAllDeclined: () => void;
 }
 

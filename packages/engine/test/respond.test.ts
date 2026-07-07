@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
+import { ResponseWindowFrame } from "../src/respond.js";
+import type { CardInstance } from "../src/events.js";
+import { bareGame } from "./helpers.js";
 import { fixtures } from "./fixtures.js";
 
 function newGame(seed: number) {
@@ -163,5 +166,132 @@ describe("response windows", () => {
     g.submit({ player: "p1", questionId: q.id, optionId: two.id });
     expect(g.viewFor("p1").yourHand.length).toBe(before + 1); // -1 played, +2 drawn
     expect(g.pending?.kind).toBe("play-phase-action");
+  });
+});
+
+describe("N-card response windows", () => {
+  const shield = (instanceId: number): CardInstance => ({
+    instanceId,
+    defId: "fx-shield",
+    suit: "diamond",
+    rank: 8,
+  });
+
+  it("collects two cards from one responder, then fires onPlayed once with both", () => {
+    const g = bareGame(["a", "b"]);
+    const b = g.state.players[1]!;
+    b.hand.push(shield(960), shield(961));
+    const got: number[][] = [];
+    let declined = 0;
+    g._push(
+      new ResponseWindowFrame(
+        {
+          responders: ["b"],
+          accept: (c) => c.defId === "fx-shield",
+          prompt: "q.respond-shield",
+          count: 2,
+          onPlayed: (_by, cards) => got.push(cards.map((c) => c.instanceId)),
+          onAllDeclined: () => declined++,
+        },
+        "test",
+      ),
+    );
+    g._pump();
+    expect(g.pending!.to).toBe("b");
+    g.submit({
+      player: "b",
+      questionId: g.pending!.id,
+      optionId: "respond:960",
+    });
+    // same responder re-asked for the second card of the demand
+    expect(g.pending!.to).toBe("b");
+    expect(
+      g.pending!.options.some((o) => o.id === "respond:960"),
+    ).toBe(false);
+    g.submit({
+      player: "b",
+      questionId: g.pending!.id,
+      optionId: "respond:961",
+    });
+    expect(got).toEqual([[960, 961]]);
+    expect(declined).toBe(0);
+  });
+
+  it("a partial response is wasted: card discarded, window falls to onAllDeclined", () => {
+    const g = bareGame(["a", "b"]);
+    const b = g.state.players[1]!;
+    b.hand.push(shield(962));
+    const got: number[][] = [];
+    let declined = 0;
+    g._push(
+      new ResponseWindowFrame(
+        {
+          responders: ["b"],
+          accept: (c) => c.defId === "fx-shield",
+          prompt: "q.respond-shield",
+          count: 2,
+          onPlayed: (_by, cards) => got.push(cards.map((c) => c.instanceId)),
+          onAllDeclined: () => declined++,
+        },
+        "test",
+      ),
+    );
+    g._pump();
+    g.submit({
+      player: "b",
+      questionId: g.pending!.id,
+      optionId: "respond:962",
+    });
+    expect(g.pending!.to).toBe("b");
+    g.submit({ player: "b", questionId: g.pending!.id, optionId: "pass" });
+    expect(declined).toBe(1);
+    expect(got).toEqual([]);
+    expect(g.state.discard.some((c) => c.instanceId === 962)).toBe(true);
+  });
+
+  it("count 2 with multiple responders: partial from the first, full from the second", () => {
+    const g = bareGame(["a", "b", "c"]);
+    const b = g.state.players[1]!;
+    const c = g.state.players[2]!;
+    b.hand.push(shield(963));
+    c.hand.push(shield(964), shield(965));
+    const got: number[][] = [];
+    let declined = 0;
+    g._push(
+      new ResponseWindowFrame(
+        {
+          responders: ["b", "c"],
+          accept: (card) => card.defId === "fx-shield",
+          prompt: "q.respond-shield",
+          count: 2,
+          onPlayed: (_by, cards) => got.push(cards.map((card) => card.instanceId)),
+          onAllDeclined: () => declined++,
+        },
+        "test",
+      ),
+    );
+    g._pump();
+    expect(g.pending!.to).toBe("b");
+    g.submit({
+      player: "b",
+      questionId: g.pending!.id,
+      optionId: "respond:963",
+    });
+    expect(g.pending!.to).toBe("b");
+    g.submit({ player: "b", questionId: g.pending!.id, optionId: "pass" });
+    expect(g.pending!.to).toBe("c");
+    g.submit({
+      player: "c",
+      questionId: g.pending!.id,
+      optionId: "respond:964",
+    });
+    expect(g.pending!.to).toBe("c");
+    g.submit({
+      player: "c",
+      questionId: g.pending!.id,
+      optionId: "respond:965",
+    });
+    expect(got).toEqual([[964, 965]]);
+    expect(declined).toBe(0);
   });
 });
