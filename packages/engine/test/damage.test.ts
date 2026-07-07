@@ -164,7 +164,9 @@ describe("damage redirect", () => {
   // loc-deflect: forced before-damage on its owner; moves the damage to the
   // first other alive player that is not the source, marking redirected.
   // loc-watch: forced before-damage witness recording its owner.
-  // characters: loc-vanilla (none), loc-mirror (deflect), loc-canary (watch).
+  // loc-tough: forced -1 to incoming damage (fx-tough shape).
+  // characters: loc-vanilla (none), loc-mirror (deflect), loc-canary (watch),
+  // loc-guard (tough).
   const redirectModule: ContentModule = {
     id: "loc-redirect",
     version: "0.0.0",
@@ -192,11 +194,24 @@ describe("damage redirect", () => {
           redirectWitness.push(ctx.owner);
         },
       },
+      {
+        id: "loc-tough",
+        at: "before-damage-applied",
+        forced: true,
+        when: (ctx) =>
+          ctx.damage !== undefined &&
+          ctx.damage.target === ctx.owner &&
+          ctx.damage.amount > 0,
+        effect: (ctx) => {
+          ctx.damage!.amount -= 1;
+        },
+      },
     ],
     characters: [
       { id: "loc-vanilla", maxHp: 4, skills: [] },
       { id: "loc-mirror", maxHp: 4, skills: ["loc-deflect"] },
       { id: "loc-canary", maxHp: 4, skills: ["loc-watch"] },
+      { id: "loc-guard", maxHp: 4, skills: ["loc-tough"] },
     ],
     modes: [
       {
@@ -226,27 +241,55 @@ describe("damage redirect", () => {
     return Game.forTest(state, registry, "loc-redirect-mode");
   }
 
-  it("re-fires before-damage for the new target; damage lands there", () => {
-    // Seat order is c-before-b (deliberately, not the narrative a/b/c order):
-    // fireTriggers builds one seat-ordered queue per call and "when" reads
-    // the live (mutable) target, so a player seated AFTER the redirector
-    // would see the redirected target for free within that same queue pass
-    // — that only proves queue continuation, not the redirect re-fire this
-    // test targets. Seating c BEFORE b means c's before-damage skill is
-    // already dequeued (and skipped, since target was still b) by the time
-    // b's deflect mutates the target, so c's single witness entry can only
-    // come from DamageFrame explicitly re-firing the seam for its new target.
+  // The two seat orders reach c's skill through different mechanisms, and
+  // both must fire it exactly once:
+  // - c seated BEFORE the deflector b: c's skill was already dequeued (when()
+  //   false, target still b) when b mutated the target, so only DamageFrame's
+  //   explicit re-fire for the new target can reach it.
+  // - c seated AFTER b: the queue pass that ran b's deflect reaches c next
+  //   and c's when() reads the live payload — a free natural look. The
+  //   re-fire then re-enumerates c and the once-per-skill dedup must swallow
+  //   the second fire (this order double-fired before the dedup existed).
+  it.each([
+    { order: "c seated before the deflector", ids: ["a", "c", "b"] },
+    { order: "c seated after the deflector", ids: ["a", "b", "c"] },
+  ])(
+    "re-fires before-damage for the new target exactly once ($order); damage lands there",
+    ({ ids }) => {
+      const chars: Record<string, string> = {
+        a: "loc-vanilla",
+        b: "loc-mirror",
+        c: "loc-canary",
+      };
+      const seats: Record<string, string> = {};
+      for (const id of ids) seats[id] = chars[id]!;
+      const g = redirectGame(seats);
+      g._push(new DamageFrame("a", "b", 1));
+      g._pump();
+      const byId = (id: string) => g.state.players.find((p) => p.id === id)!;
+      expect(byId("b").hp).toBe(4); // b: deflected, undamaged
+      expect(byId("c").hp).toBe(3); // c: took the redirected hit
+      expect(redirectWitness).toEqual(["c"]);
+      const dmg = g.eventLog.find((e) => e.t === "damage-applied");
+      expect(dmg).toMatchObject({ source: "a", target: "c", amount: 1 });
+    },
+  );
+
+  it("a skill that already fired via its natural look is not re-fired: reducer applies once", () => {
+    // c (loc-tough) is seated AFTER the deflector b, so c's reducer gets its
+    // natural look in the same queue pass that ran b's deflect (2 -> 1). The
+    // redirect re-fire enumerates c again; without once-per-skill dedup the
+    // reducer would run twice (1 -> 0) and the damage would fizzle.
     const g = redirectGame({
       a: "loc-vanilla",
-      c: "loc-canary",
       b: "loc-mirror",
+      c: "loc-guard",
     });
-    g._push(new DamageFrame("a", "b", 1));
+    g._push(new DamageFrame("a", "b", 2));
     g._pump();
     const byId = (id: string) => g.state.players.find((p) => p.id === id)!;
     expect(byId("b").hp).toBe(4); // b: deflected, undamaged
-    expect(byId("c").hp).toBe(3); // c: took the redirected hit
-    expect(redirectWitness).toEqual(["c"]);
+    expect(byId("c").hp).toBe(3); // 2 redirected, reduced once: lands as 1, not 0
     const dmg = g.eventLog.find((e) => e.t === "damage-applied");
     expect(dmg).toMatchObject({ source: "a", target: "c", amount: 1 });
   });

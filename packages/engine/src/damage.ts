@@ -18,6 +18,11 @@ export class DamageFrame extends Frame {
   // has had its turn as the target, a later redirect back onto it applies
   // without asking again.
   private firedFor = new Set<PlayerId>();
+  // once-per-skill dedup spanning ALL before-stage trigger passes of this one
+  // damage event: a skill that already fired naturally (mid-queue, after the
+  // payload mutated) must not fire again on the redirect re-fire. Before
+  // stage only; the after stage fires exactly once and needs no dedup.
+  private beforeFired = new Set<string>();
   constructor(
     source: PlayerId | null,
     target: PlayerId,
@@ -32,7 +37,12 @@ export class DamageFrame extends Frame {
     if (this.stage === "before") {
       this.stage = "apply";
       this.firedFor.add(this.damage.target);
-      fireTriggers(g, "before-damage-applied", { damage: this.damage });
+      fireTriggers(
+        g,
+        "before-damage-applied",
+        { damage: this.damage },
+        this.beforeFired,
+      );
       return; // triggers may have pushed frames; they run first
     }
     if (this.stage === "apply") {
@@ -40,7 +50,12 @@ export class DamageFrame extends Frame {
       // target's before-damage triggers their turn, once per player
       if (!this.firedFor.has(this.damage.target)) {
         this.firedFor.add(this.damage.target);
-        fireTriggers(g, "before-damage-applied", { damage: this.damage });
+        fireTriggers(
+          g,
+          "before-damage-applied",
+          { damage: this.damage },
+          this.beforeFired,
+        );
         return;
       }
       this.stage = "after";

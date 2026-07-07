@@ -29,7 +29,17 @@ interface EligibleSkill {
   viaEquip?: number;
 }
 
-export function fireTriggers(g: Game, at: TimingPoint, data: TriggerData): void {
+// dedupe: optional once-per-skill guard whose lifetime belongs to the caller;
+// DamageFrame scopes one to a damage event's before stage so redirect
+// re-fires cannot double-fire skills that already got a natural look via
+// mid-queue `when` re-evaluation (the payload is mutable, so a skill seated
+// after a redirector sees the new target within the same queue pass).
+export function fireTriggers(
+  g: Game,
+  at: TimingPoint,
+  data: TriggerData,
+  dedupe?: Set<string>,
+): void {
   // Ordering is replay-critical: seat order starting from the turn's active
   // player (before the first turn: seat 0 — arbitrary but deterministic);
   // one character's skills fire in their skills-array order, then that
@@ -59,7 +69,21 @@ export function fireTriggers(g: Game, at: TimingPoint, data: TriggerData): void 
       eligible.push({ owner: p.id, skillId: granted, viaEquip: c.instanceId });
     }
   }
-  if (eligible.length > 0) g._push(new TriggerQueueFrame(at, eligible, data));
+  if (eligible.length > 0)
+    g._push(new TriggerQueueFrame(at, eligible, data, dedupe));
+}
+
+// dedup identity of a queued skill INSTANCE. A sheet copy and an
+// equipment-granted copy of the same skillId are distinct instances that
+// both fire at one seam (pinned stacking semantics), so the granting card's
+// instanceId is part of the key; within one dedupe scope each instance still
+// fires at most once. Recorded the moment the item becomes eligible (forced
+// effect about to run, or the offer question about to be asked — offer time,
+// not answer time, so a re-fire cannot double-OFFER either).
+function skillKey(item: EligibleSkill): string {
+  return item.viaEquip === undefined
+    ? `${item.owner}:${item.skillId}`
+    : `${item.owner}:${item.skillId}:eq${item.viaEquip}`;
 }
 
 class TriggerQueueFrame extends Frame {
@@ -68,6 +92,8 @@ class TriggerQueueFrame extends Frame {
     private at: TimingPoint,
     private queue: EligibleSkill[],
     private data: TriggerData,
+    // caller-owned once-per-skill set; see fireTriggers
+    private dedupe?: Set<string>,
   ) {
     super();
   }
@@ -119,6 +145,12 @@ class TriggerQueueFrame extends Frame {
         this.idx++;
         continue; // the granting card left the slot mid-queue
       }
+      // already fired (or offered) for this dedupe scope — e.g. an earlier
+      // trigger pass of the same damage event, before a redirect re-fire
+      if (this.dedupe?.has(skillKey(item))) {
+        this.idx++;
+        continue;
+      }
       const skill = g.registry.skill(item.skillId);
       const ctx = this.ctxFor(g, item.owner, item.skillId);
       // non-null: this queue is built in fireTriggers from skills whose
@@ -130,6 +162,7 @@ class TriggerQueueFrame extends Frame {
       }
       if (skill.forced) {
         this.idx++;
+        this.dedupe?.add(skillKey(item));
         guardContent(item.skillId, "skill-effect", () => skill.effect!(ctx));
         return; // let any pushed frames run before the next trigger
       }
@@ -138,6 +171,7 @@ class TriggerQueueFrame extends Frame {
       // content exists in milestone 1 (fx-legacy is forced); whether to
       // prompt, auto-fire, or skip is deliberately deferred to base-set
       // planning.
+      this.dedupe?.add(skillKey(item)); // offer time: no double-offer on re-fire
       g._ask(this, {
         id: g._nextQuestionId(),
         to: item.owner,
