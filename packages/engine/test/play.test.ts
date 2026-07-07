@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
+import type { ContentModule } from "../src/index.js";
 import { fixtures } from "./fixtures.js";
 
 function newGame(seed: number) {
@@ -74,7 +75,12 @@ describe("card play", () => {
     expect(handsAfter[0]).toBe(handsBefore[0]!); // -1 played, +1 drawn
     expect(handsAfter[1]).toBe(handsBefore[1]! + 1);
     expect(handsAfter[2]).toBe(handsBefore[2]! + 1);
-    expect(g.state.turn).toEqual({ active: "p1", phase: "play" });
+    expect(g.state.turn).toEqual({
+      active: "p1",
+      phase: "play",
+      playPhaseUses: { "fx-groupdraw": 1 },
+      playPhasePlays: { "fx-groupdraw": 1 },
+    });
     expect(g.pending?.to).toBe("p1");
   });
 
@@ -126,5 +132,49 @@ describe("card play", () => {
       return;
     }
     throw new Error("no seed under 500 gives p1 both fx-draw2 copies");
+  });
+});
+
+describe("RulesQuery gating", () => {
+  it("playableWhen sees play-phase uses and hides a second use", () => {
+    const local: ContentModule = {
+      id: "loc",
+      version: "0.0.0",
+      cards: [
+        {
+          id: "loc-once",
+          type: "basic",
+          copies: [{ suit: "spade", rank: 1 }, { suit: "spade", rank: 2 }],
+          targets: { count: 0 },
+          playableWhen: (q, p) => q.usesThisPlayPhase(p, "loc-once") === 0,
+          resolve: () => {},
+        },
+      ],
+      characters: [{ id: "loc-vanilla", maxHp: 4, skills: [] }],
+      modes: [
+        {
+          id: "loc-mode",
+          seats: { min: 2, max: 2 },
+          setup: () => {},
+          phases: [{ id: "play", run: (ctx, p) => ctx.playLoop(p) }],
+          onDeath: () => null,
+        },
+      ],
+    };
+    const g = Game.create({
+      content: [local],
+      mode: "loc-mode",
+      players: [
+        { id: "a", character: "loc-vanilla" },
+        { id: "b", character: "loc-vanilla" },
+      ],
+      seed: 7,
+      startingHandSize: 2,
+    });
+    const q1 = g.pending!;
+    const play = q1.options.find((o) => o.id.startsWith("play:"))!;
+    g.submit({ player: "a", questionId: q1.id, optionId: play.id });
+    const q2 = g.pending!;
+    expect(q2.options.some((o) => o.id.startsWith("play:"))).toBe(false);
   });
 });

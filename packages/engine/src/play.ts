@@ -71,6 +71,7 @@ export class CardPlayFrame extends Frame {
         t: "card-played",
         player: this.player_,
         card: this.card,
+        defId: inst.defId,
         targets: this.targets,
       });
       fireTriggers(g, "before-card-played", {

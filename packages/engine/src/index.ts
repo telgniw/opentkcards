@@ -36,3 +36,4 @@ export { ContentError } from "./errors.js";
 export type { TimingPoint } from "./triggers.js";
 export type { PlayerView, SeatView } from "./view.js";
 export type { Agent, AgentAnswer } from "./agent.js";
+export type { RulesQuery } from "./query.js";

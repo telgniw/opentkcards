@@ -3,6 +3,7 @@ import type { PlayerId } from "./events.js";
 import type { QuestionOption } from "./questions.js";
 import { player } from "./state.js";
 import { guardContent } from "./errors.js";
+import { makeRulesQuery } from "./query.js";
 
 export function enumeratePlayOptions(
   g: Game,
@@ -10,12 +11,13 @@ export function enumeratePlayOptions(
 ): QuestionOption[] {
   const options: QuestionOption[] = [];
   const hand = player(g.state, self).hand;
+  const q = makeRulesQuery(g);
   for (const card of hand) {
     const def = g.registry.card(card.defId);
     if (
       def.playableWhen &&
       !guardContent(def.id, "card-playable-when", () =>
-        def.playableWhen!(g.state, self),
+        def.playableWhen!(q, self),
       )
     )
       continue;
@@ -32,7 +34,7 @@ export function enumeratePlayOptions(
       if (
         def.targets.filter &&
         !guardContent(def.id, "card-target-filter", () =>
-          def.targets.filter!(g.state, self, cand.id),
+          def.targets.filter!(q, self, cand.id),
         )
       )
         continue;

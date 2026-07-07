@@ -92,3 +92,32 @@ describe("state/apply", () => {
     ).toThrow(/inconsistent/);
   });
 });
+
+describe("play-phase counters", () => {
+  it("counts active player's uses and response plays during the play phase, resets on turn-started", () => {
+    const s = initialState({
+      players: [
+        { id: "a", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "b", character: { id: "fx-vanilla", maxHp: 4 } },
+      ],
+      draw: [],
+      rng: seedRng(1),
+    });
+    const c1 = { instanceId: 1, defId: "fx-zap", suit: "spade", rank: 5 } as const;
+    const c2 = { instanceId: 2, defId: "fx-zap", suit: "spade", rank: 6 } as const;
+    s.players[0]!.hand.push({ ...c1 }, { ...c2 });
+    applyEvent(s, { t: "turn-started", player: "a" });
+    applyEvent(s, { t: "phase-started", player: "a", phase: "play" });
+    applyEvent(s, { t: "cards-moved", cards: [1], from: { zone: "hand", owner: "a" }, to: { zone: "resolution" }, reason: "play" });
+    applyEvent(s, { t: "card-played", player: "a", card: 1, defId: "fx-zap", targets: ["b"] });
+    expect(s.turn!.playPhaseUses["fx-zap"]).toBe(1);
+    expect(s.turn!.playPhasePlays["fx-zap"]).toBe(1);
+    applyEvent(s, { t: "cards-moved", cards: [2], from: { zone: "hand", owner: "a" }, to: { zone: "discard" }, reason: "response" });
+    expect(s.turn!.playPhaseUses["fx-zap"]).toBe(1);
+    expect(s.turn!.playPhasePlays["fx-zap"]).toBe(2);
+    applyEvent(s, { t: "phase-started", player: "a", phase: "discard" });
+    expect(s.turn!.playPhasePlays["fx-zap"]).toBe(2);
+    applyEvent(s, { t: "turn-started", player: "b" });
+    expect(s.turn!.playPhasePlays["fx-zap"]).toBeUndefined();
+  });
+});

@@ -29,7 +29,13 @@ export type GameEvent =
       reason: string;
     }
   | { t: "deck-reshuffled"; count: number }
-  | { t: "card-played"; player: PlayerId; card: number; targets: PlayerId[] }
+  | {
+      t: "card-played";
+      player: PlayerId;
+      card: number;
+      defId: string;
+      targets: PlayerId[];
+    }
   | { t: "question-asked"; question: Question }
   | { t: "answered"; player: PlayerId; questionId: string; optionId: string }
   | {

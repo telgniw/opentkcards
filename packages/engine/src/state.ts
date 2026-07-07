@@ -14,12 +14,22 @@ export interface PlayerState {
   delayed: CardInstance[];
 }
 
+export interface TurnState {
+  active: PlayerId;
+  phase: string;
+  // play-phase card usage, reset each turn; keys are card def ids.
+  // uses: proactive plays (card-played); plays: uses plus reactive response
+  // plays (cards-moved reason "response") by the active player.
+  playPhaseUses: Record<string, number>;
+  playPhasePlays: Record<string, number>;
+}
+
 export interface GameState {
   players: PlayerState[];
   draw: CardInstance[];
   discard: CardInstance[];
   resolution: CardInstance[];
-  turn: { active: PlayerId; phase: string } | null;
+  turn: TurnState | null;
   rng: RngState;
   finished: boolean;
   winners: PlayerId[];
@@ -92,6 +102,21 @@ export function applyEvent(s: GameState, e: GameEvent): void {
       for (const id of e.cards)
         if (!from.some((c) => c.instanceId === id))
           throw new Error(`card ${id} not in source zone`);
+      // reactive response plays (e.g. fx-shield answering fx-zap) count
+      // toward the active player's play-phase plays, unlike proactive uses
+      if (
+        e.reason === "response" &&
+        s.turn &&
+        s.turn.phase === "play" &&
+        e.from.zone === "hand" &&
+        e.from.owner === s.turn.active
+      ) {
+        for (const id of e.cards) {
+          const inst = from.find((c) => c.instanceId === id)!;
+          s.turn.playPhasePlays[inst.defId] =
+            (s.turn.playPhasePlays[inst.defId] ?? 0) + 1;
+        }
+      }
       for (const id of e.cards) {
         const i = from.findIndex((c) => c.instanceId === id);
         to.push(from.splice(i, 1)[0]!);
@@ -111,19 +136,42 @@ export function applyEvent(s: GameState, e: GameEvent): void {
       break;
     }
     case "turn-started":
-      s.turn = { active: e.player, phase: "" };
+      s.turn = {
+        active: e.player,
+        phase: "",
+        playPhaseUses: {},
+        playPhasePlays: {},
+      };
       break;
     case "phase-started":
-      s.turn = { active: e.player, phase: e.phase };
+      // preserve counters across phases within the same player's turn;
+      // only a genuinely new turn (or an unset turn) starts fresh
+      if (s.turn && s.turn.active === e.player) {
+        s.turn.phase = e.phase;
+      } else {
+        s.turn = {
+          active: e.player,
+          phase: e.phase,
+          playPhaseUses: {},
+          playPhasePlays: {},
+        };
+      }
       break;
     case "game-ended":
       s.finished = true;
       s.winners = e.winners;
       break;
+    case "card-played":
+      // proactive plays only count toward the active player's own turn
+      if (s.turn && s.turn.phase === "play" && e.player === s.turn.active) {
+        s.turn.playPhaseUses[e.defId] = (s.turn.playPhaseUses[e.defId] ?? 0) + 1;
+        s.turn.playPhasePlays[e.defId] =
+          (s.turn.playPhasePlays[e.defId] ?? 0) + 1;
+      }
+      break;
     case "game-started":
     case "phase-ended":
     case "deck-reshuffled":
-    case "card-played":
     case "question-asked":
     case "answered":
     case "damage-applied":

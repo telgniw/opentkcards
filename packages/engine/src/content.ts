@@ -6,11 +6,12 @@ import type {
 } from "./ctx.js";
 import type { TimingPoint } from "./triggers.js";
 import type { GameState } from "./state.js";
+import type { RulesQuery } from "./query.js";
 
 export interface TargetSpec {
   count: 0 | 1;
   // candidate is always another alive player; omit filter to allow all
-  filter?: (state: GameState, source: PlayerId, candidate: PlayerId) => boolean;
+  filter?: (q: RulesQuery, source: PlayerId, candidate: PlayerId) => boolean;
 }
 
 export interface CardDef {
@@ -19,7 +20,7 @@ export interface CardDef {
   copies: { suit: Suit; rank: number }[];
   targets: TargetSpec;
   // omit for always-playable; return false to hide from play-phase options
-  playableWhen?: (state: GameState, player: PlayerId) => boolean;
+  playableWhen?: (q: RulesQuery, player: PlayerId) => boolean;
   resolve: (ctx: EffectContext, targets: PlayerId[], card: CardInstance) => void;
 }
 
