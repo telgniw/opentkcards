@@ -59,7 +59,10 @@ export interface ResponseWindowOptions {
 export interface DamagePayload {
   source: PlayerId | null;
   target: PlayerId;
-  amount: number; // mutable in before-damage-applied triggers
+  // mutable in before-damage-applied triggers. Ruling: modifications stick to
+  // the damage EVENT — a reduction applied before a redirect persists after
+  // the damage moves; reductions accumulate and are never re-based.
+  amount: number;
   applied: boolean; // true iff damage actually landed (after-damage seam)
   // the card whose resolution dealt this damage; carried for content that
   // claims or inspects the causing card

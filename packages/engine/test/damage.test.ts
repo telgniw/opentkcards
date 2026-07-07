@@ -166,7 +166,7 @@ describe("damage redirect", () => {
   // loc-watch: forced before-damage witness recording its owner.
   // loc-tough: forced -1 to incoming damage (fx-tough shape).
   // characters: loc-vanilla (none), loc-mirror (deflect), loc-canary (watch),
-  // loc-guard (tough).
+  // loc-guard (tough), loc-tough-mirror (tough then deflect).
   const redirectModule: ContentModule = {
     id: "loc-redirect",
     version: "0.0.0",
@@ -212,6 +212,12 @@ describe("damage redirect", () => {
       { id: "loc-mirror", maxHp: 4, skills: ["loc-deflect"] },
       { id: "loc-canary", maxHp: 4, skills: ["loc-watch"] },
       { id: "loc-guard", maxHp: 4, skills: ["loc-tough"] },
+      // skills-array order: the reducer fires before the deflect at one seam
+      {
+        id: "loc-tough-mirror",
+        maxHp: 4,
+        skills: ["loc-tough", "loc-deflect"],
+      },
     ],
     modes: [
       {
@@ -290,6 +296,26 @@ describe("damage redirect", () => {
     const byId = (id: string) => g.state.players.find((p) => p.id === id)!;
     expect(byId("b").hp).toBe(4); // b: deflected, undamaged
     expect(byId("c").hp).toBe(3); // 2 redirected, reduced once: lands as 1, not 0
+    const dmg = g.eventLog.find((e) => e.t === "damage-applied");
+    expect(dmg).toMatchObject({ source: "a", target: "c", amount: 1 });
+  });
+
+  it("modifications stick to the damage event: a reduction before a redirect carries to the new target", () => {
+    // b (loc-tough-mirror) is the OLD target; its skills-array order runs the
+    // reducer first (2 -> 1), then the deflect moves the damage to c. The
+    // ruling: amount modifications belong to the damage EVENT, not the
+    // target — the reduction is never re-based when the damage moves, so c
+    // takes exactly 1.
+    const g = redirectGame({
+      a: "loc-vanilla",
+      b: "loc-tough-mirror",
+      c: "loc-vanilla",
+    });
+    g._push(new DamageFrame("a", "b", 2));
+    g._pump();
+    const byId = (id: string) => g.state.players.find((p) => p.id === id)!;
+    expect(byId("b").hp).toBe(4); // b: deflected, undamaged
+    expect(byId("c").hp).toBe(3); // b's reduction carried: 2 -> 1 landed on c
     const dmg = g.eventLog.find((e) => e.t === "damage-applied");
     expect(dmg).toMatchObject({ source: "a", target: "c", amount: 1 });
   });
