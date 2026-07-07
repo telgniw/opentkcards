@@ -1,5 +1,6 @@
 import type { CardInstance, PlayerId, ZoneRef } from "./events.js";
 import type { Game } from "./game.js";
+import type { GameState } from "./state.js";
 import { player } from "./state.js";
 import { rngInt, shuffle } from "./rng.js";
 import { effectiveDistance } from "./distance.js";
@@ -91,6 +92,13 @@ export interface PhaseContext extends EffectContext {
   enforceHandLimit(player: PlayerId, limit: number): void;
 }
 
+export interface DeathContext extends EffectContext {
+  // raw state access mirrors mode.setup's privileges: modes own roles and
+  // win conditions, which the filtered facade cannot express
+  readonly state: GameState;
+  readonly killer: PlayerId | null;
+}
+
 // contentId: the content id (card/skill/mode) whose code receives this
 // context; deferred frames (response windows, choices) carry it so a throw
 // inside their callbacks is attributed to the registering content, not the
@@ -173,6 +181,15 @@ export function makePhaseContext(
     playLoop: (id) => g._push(new PlayLoopFrame(id)),
     enforceHandLimit: (id, limit) => g._push(new DiscardToLimitFrame(id, limit)),
   };
+}
+
+export function makeDeathContext(
+  g: Game,
+  dead: PlayerId,
+  killer: PlayerId | null,
+  contentId: string,
+): DeathContext {
+  return { ...makeEffectContext(g, dead, contentId), state: g.state, killer };
 }
 
 export function drawCards(g: Game, id: PlayerId, n: number): void {

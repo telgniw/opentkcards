@@ -218,8 +218,8 @@ export const fixtures: ContentModule = {
           run: (ctx, p) => ctx.enforceHandLimit(p, ctx.hpOf(p)),
         },
       ],
-      onDeath: (state) => {
-        const alive = state.players.filter((p) => p.alive);
+      onDeath: (ctx) => {
+        const alive = ctx.state.players.filter((p) => p.alive);
         return alive.length === 1 ? { winners: [alive[0]!.id] } : null;
       },
     },

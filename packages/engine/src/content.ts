@@ -1,5 +1,6 @@
 import type { CardInstance, PlayerId, Suit } from "./events.js";
 import type {
+  DeathContext,
   EffectContext,
   PhaseContext,
   TriggerContext,
@@ -77,7 +78,7 @@ export interface ModeDef {
   // create, hence setup); the event log alone does not capture setup.
   setup: (state: GameState) => void;
   // decide consequences of a death; game ends iff winners returned
-  onDeath: (state: GameState, dead: PlayerId) => { winners: PlayerId[] } | null;
+  onDeath: (ctx: DeathContext, dead: PlayerId) => { winners: PlayerId[] } | null;
 }
 
 export interface ContentModule {

@@ -2,6 +2,7 @@ import { Frame } from "./frames.js";
 import type { Game } from "./game.js";
 import type { CardInstance, PlayerId } from "./events.js";
 import type { DamagePayload } from "./ctx.js";
+import { makeDeathContext } from "./ctx.js";
 import type { ChosenAction } from "./questions.js";
 import { fireTriggers } from "./triggers.js";
 import { player } from "./state.js";
@@ -186,8 +187,6 @@ function handleDeath(g: Game, dead: PlayerId, killer: PlayerId | null): void {
 class DeathCleanupFrame extends Frame {
   constructor(
     private dead: PlayerId,
-    // unused until the next task; the mode hook consumes it in the
-    // following seam (e.g. attributing a bounty to whoever dealt the blow)
     private killer: PlayerId | null,
   ) {
     super();
@@ -207,7 +206,9 @@ class DeathCleanupFrame extends Frame {
         });
     }
     const result = guardContent(g.modeId, "mode-on-death", () =>
-      g.registry.mode(g.modeId).onDeath(g.state, this.dead),
+      g.registry
+        .mode(g.modeId)
+        .onDeath(makeDeathContext(g, this.dead, this.killer, g.modeId), this.dead),
     );
     if (result)
       g._emit({ t: "game-ended", winners: result.winners, reason: "mode" });

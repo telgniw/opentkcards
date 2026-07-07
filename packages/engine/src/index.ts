@@ -15,6 +15,7 @@ export {
 } from "./content.js";
 export type {
   DamagePayload,
+  DeathContext,
   EffectContext,
   PhaseContext,
   ResponseWindowOptions,

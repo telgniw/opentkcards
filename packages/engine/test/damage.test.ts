@@ -337,3 +337,83 @@ describe("damage redirect", () => {
     expect(applied).toHaveLength(1); // damage landed exactly once
   });
 });
+
+describe("effect-capable mode on-death", () => {
+  // records every killer seen by onDeath, reset at the start of each test
+  const killerLog: (PlayerId | null)[] = [];
+
+  const bountyModule: ContentModule = {
+    id: "loc-bounty",
+    version: "0.0.0",
+    cards: [
+      {
+        id: "loc-filler",
+        type: "basic",
+        copies: Array.from({ length: 6 }, (_, i) => ({
+          suit: (["spade", "heart", "club", "diamond"] as const)[i % 4]!,
+          rank: (i % 13) + 1,
+        })),
+        targets: { count: 0 },
+        playableWhen: () => false,
+        resolve: () => {},
+      },
+    ],
+    characters: [{ id: "loc-vanilla", maxHp: 1, skills: [] }],
+    modes: [
+      {
+        id: "loc-bounty",
+        seats: { min: 2, max: 8 },
+        setup: () => {},
+        phases: [],
+        onDeath: (ctx, dead) => {
+          killerLog.push(ctx.killer);
+          if (ctx.killer && ctx.killer !== dead) ctx.draw(ctx.killer, 3);
+          const alive = ctx.state.players.filter((p) => p.alive);
+          return alive.length === 1 ? { winners: [alive[0]!.id] } : null;
+        },
+      },
+    ],
+  };
+
+  function bountyGame(): Game {
+    const registry = buildRegistry([bountyModule]);
+    const state = initialState({
+      players: ["a", "b", "c"].map((id) => ({
+        id,
+        character: { id: "loc-vanilla", maxHp: 1 },
+      })),
+      draw: Array.from({ length: 6 }, (_, i) => ({
+        instanceId: i + 1,
+        defId: "loc-filler",
+        suit: (["spade", "heart", "club", "diamond"] as const)[i % 4]!,
+        rank: (i % 13) + 1,
+      })),
+      rng: seedRng(1),
+    });
+    return Game.forTest(state, registry, "loc-bounty");
+  }
+
+  it("the mode hook can draw reward cards for the killer", () => {
+    killerLog.length = 0;
+    const g = bountyGame();
+    const bBefore = g.state.players.find((p) => p.id === "b")!.hand.length;
+    g._push(new DamageFrame("b", "c", 1));
+    g._pump();
+    expect(g.state.players.find((p) => p.id === "c")!.alive).toBe(false);
+    const bAfter = g.state.players.find((p) => p.id === "b")!.hand.length;
+    expect(bAfter - bBefore).toBe(3);
+    expect(g.finished).toBe(false); // a and b remain alive
+  });
+
+  it("sourceless death passes killer null", () => {
+    killerLog.length = 0;
+    const g = bountyGame();
+    const aBefore = g.state.players.find((p) => p.id === "a")!.hand.length;
+    const bBefore = g.state.players.find((p) => p.id === "b")!.hand.length;
+    g._push(new DamageFrame(null, "c", 1));
+    g._pump();
+    expect(killerLog).toEqual([null]);
+    expect(g.state.players.find((p) => p.id === "a")!.hand.length).toBe(aBefore);
+    expect(g.state.players.find((p) => p.id === "b")!.hand.length).toBe(bBefore);
+  });
+});
