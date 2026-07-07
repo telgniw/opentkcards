@@ -2,7 +2,7 @@ import type { CardInstance, PlayerId, ZoneRef } from "./events.js";
 import type { Game } from "./game.js";
 import { player } from "./state.js";
 import { shuffle } from "./rng.js";
-import { seatDistance } from "./distance.js";
+import { effectiveDistance } from "./distance.js";
 import { PlayLoopFrame } from "./play.js";
 import { DiscardToLimitFrame } from "./turn.js";
 import { ResponseWindowFrame, ChooseFrame } from "./respond.js";
@@ -75,7 +75,7 @@ export function makeEffectContext(
       g.state.players.filter((p) => p.alive).map((p) => p.id),
     handOf: (id) => player(g.state, id).hand,
     hpOf: (id) => player(g.state, id).hp,
-    distance: (from, to) => seatDistance(g.state, from, to),
+    distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
     draw: (id, n) => drawCards(g, id, n),
     dealDamage: (target, amount, source) =>
       g._push(new DamageFrame(source ?? self, target, amount)),

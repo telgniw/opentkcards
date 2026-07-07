@@ -1,13 +1,11 @@
 import type { PlayerId } from "./events.js";
 import type { Game } from "./game.js";
 import { player } from "./state.js";
-import { seatDistance } from "./distance.js";
+import { effectiveDistance, attackRange } from "./distance.js";
 
 // Read-only facade for content rule predicates (playableWhen, target
 // filters). Deliberately does NOT expose GameState: predicates read through
-// accessors only, keeping events the single mutation path. Distance and
-// range become modifier-aware in a later task; the interface is stable from
-// day one.
+// accessors only, keeping events the single mutation path.
 export interface RulesQuery {
   hpOf(player: PlayerId): number;
   maxHpOf(player: PlayerId): number;
@@ -31,9 +29,8 @@ export function makeRulesQuery(g: Game): RulesQuery {
     hpOf: (p) => player(g.state, p).hp,
     maxHpOf: (p) => player(g.state, p).maxHp,
     characterOf: (p) => player(g.state, p).character.id,
-    distance: (from, to) => seatDistance(g.state, from, to),
-    // intentionally player-independent until the weapon-modifier task
-    attackRange: () => 1,
+    distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
+    attackRange: (p) => attackRange(g.state, g.registry, p),
     usesThisPlayPhase: (p, d) => counter(p, d, "playPhaseUses"),
     playsThisPlayPhase: (p, d) => counter(p, d, "playPhasePlays"),
   };

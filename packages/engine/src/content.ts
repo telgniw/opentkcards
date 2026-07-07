@@ -14,6 +14,16 @@ export interface TargetSpec {
   filter?: (q: RulesQuery, source: PlayerId, candidate: PlayerId) => boolean;
 }
 
+export interface StatModifiers {
+  // added to the distance OTHERS compute toward the owner (defense mounts)
+  distanceFromOthers?: number;
+  // added to the distance the owner computes toward others (offense mounts,
+  // distance-reduction skills); carries its own sign, e.g. -1
+  distanceToOthers?: number;
+  // absolute attack range contribution; effective range = max(1, contributions)
+  attackRange?: number;
+}
+
 export interface CardDef {
   id: string;
   type: "basic" | "trick" | "equipment";
@@ -22,14 +32,17 @@ export interface CardDef {
   // omit for always-playable; return false to hide from play-phase options
   playableWhen?: (q: RulesQuery, player: PlayerId) => boolean;
   resolve: (ctx: EffectContext, targets: PlayerId[], card: CardInstance) => void;
+  // meaningful while the card is equipped
+  modifiers?: StatModifiers;
 }
 
 export interface SkillDef {
   id: string;
-  at: TimingPoint;
-  forced: boolean;
-  when: (ctx: TriggerContext) => boolean;
-  effect: (ctx: TriggerContext) => void;
+  at?: TimingPoint; // omit for passive skills (modifiers or pure markers)
+  forced?: boolean; // required when at is set
+  when?: (ctx: TriggerContext) => boolean;
+  effect?: (ctx: TriggerContext) => void;
+  modifiers?: StatModifiers;
 }
 
 export interface CharacterDef {
@@ -98,6 +111,13 @@ export class Registry {
       for (const s of c.skills)
         if (!this.skills.has(s))
           throw new Error(`character ${c.id} references unknown skill ${s}`);
+    }
+    for (const s of this.skills.values()) {
+      if (s.at === undefined) continue; // passive: modifiers or a pure marker
+      if (s.forced === undefined || s.when === undefined || s.effect === undefined)
+        throw new Error(
+          `skill ${s.id} sets 'at' but is missing forced/when/effect`,
+        );
     }
   }
 

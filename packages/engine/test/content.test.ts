@@ -94,6 +94,26 @@ describe("content registry", () => {
     expect(() => r.card("nope")).toThrow(/unknown card/i);
   });
 
+  it("rejects a triggered skill missing forced/when/effect", () => {
+    expect(() =>
+      buildRegistry([
+        mod({
+          skills: [{ id: "fx-broken", at: "on-death" }],
+        }),
+      ]),
+    ).toThrow(/fx-broken/);
+  });
+
+  it("accepts a passive skill with no at/forced/when/effect", () => {
+    const r = buildRegistry([
+      mod({
+        skills: [{ id: "x-marker" }],
+        characters: [{ id: "fx-c", maxHp: 3, skills: ["x-marker"] }],
+      }),
+    ]);
+    expect(r.skill("x-marker").id).toBe("x-marker");
+  });
+
   it("records module versions in load order", () => {
     const r = buildRegistry([mod({}), { ...mod({}), id: "m2", version: "0.1.0" }]);
     expect(r.moduleVersions).toEqual([

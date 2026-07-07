@@ -106,6 +106,33 @@ export const fixtures: ContentModule = {
       targets: { count: 1 },
       resolve: (ctx, targets) => ctx.dealDamage(targets[0]!, 3),
     },
+    {
+      id: "fx-mount-def",
+      type: "equipment",
+      copies: [{ suit: "club", rank: 5 }],
+      targets: { count: 0 },
+      playableWhen: () => false, // deck filler for now; playable later
+      resolve: () => {},
+      modifiers: { distanceFromOthers: 1 },
+    },
+    {
+      id: "fx-mount-off",
+      type: "equipment",
+      copies: [{ suit: "diamond", rank: 1 }],
+      targets: { count: 0 },
+      playableWhen: () => false, // deck filler for now; playable later
+      resolve: () => {},
+      modifiers: { distanceToOthers: -1 },
+    },
+    {
+      id: "fx-longarm",
+      type: "equipment",
+      copies: [{ suit: "spade", rank: 6 }],
+      targets: { count: 0 },
+      playableWhen: () => false, // deck filler for now; playable later
+      resolve: () => {},
+      modifiers: { attackRange: 2 },
+    },
     // 24 blank cards so draw/discard/reshuffle have material to work with
     {
       id: "fx-blank",
@@ -151,12 +178,17 @@ export const fixtures: ContentModule = {
         for (const p of ctx.alivePlayers()) ctx.draw(p, parting > 0 ? 1 : 0);
       },
     },
+    {
+      id: "fx-farsight", // passive: owner sees everyone 1 seat closer
+      modifiers: { distanceToOthers: -1 },
+    },
   ],
   characters: [
     { id: "fx-vanilla", maxHp: 4, skills: [] },
     { id: "fx-bear", maxHp: 4, skills: ["fx-tough"] },
     { id: "fx-owl", maxHp: 3, skills: ["fx-alert"] },
     { id: "fx-martyr", maxHp: 3, skills: ["fx-legacy"] },
+    { id: "fx-skittish", maxHp: 3, skills: ["fx-farsight"] },
   ],
   modes: [
     {

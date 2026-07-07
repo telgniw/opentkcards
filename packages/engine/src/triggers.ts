@@ -63,9 +63,12 @@ class TriggerQueueFrame extends Frame {
       this.idx++;
       if (answer.value === "yes")
         guardContent(item.skillId, "skill-effect", () =>
+          // non-null: this skill was only offered because it was queued in
+          // fireTriggers, which filters to skill.at === at; validate()
+          // guarantees at-bearing skills define effect/when/forced.
           g.registry
             .skill(item.skillId)
-            .effect(this.ctxFor(g, item.owner, item.skillId)),
+            .effect!(this.ctxFor(g, item.owner, item.skillId)),
         );
       return; // effect may have pushed frames; run them, then continue queue
     }
@@ -79,13 +82,16 @@ class TriggerQueueFrame extends Frame {
       }
       const skill = g.registry.skill(item.skillId);
       const ctx = this.ctxFor(g, item.owner, item.skillId);
-      if (!guardContent(item.skillId, "skill-when", () => skill.when(ctx))) {
+      // non-null: this queue is built in fireTriggers from skills whose
+      // .at === at; validate() guarantees at-bearing skills define
+      // when/effect/forced, so these are never undefined here.
+      if (!guardContent(item.skillId, "skill-when", () => skill.when!(ctx))) {
         this.idx++;
         continue;
       }
       if (skill.forced) {
         this.idx++;
-        guardContent(item.skillId, "skill-effect", () => skill.effect(ctx));
+        guardContent(item.skillId, "skill-effect", () => skill.effect!(ctx));
         return; // let any pushed frames run before the next trigger
       }
       // on-death caveat: an optional (non-forced) on-death skill owned by the

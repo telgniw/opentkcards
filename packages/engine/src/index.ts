@@ -9,6 +9,7 @@ export {
   type ModeDef,
   type PhaseDef,
   type SkillDef,
+  type StatModifiers,
   type TargetSpec,
 } from "./content.js";
 export type {
@@ -37,3 +38,4 @@ export type { TimingPoint } from "./triggers.js";
 export type { PlayerView, SeatView } from "./view.js";
 export type { Agent, AgentAnswer } from "./agent.js";
 export type { RulesQuery } from "./query.js";
+export { effectiveDistance, attackRange } from "./distance.js";
