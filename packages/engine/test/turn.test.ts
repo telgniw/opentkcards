@@ -88,9 +88,10 @@ describe("game setup and turn flow", () => {
   });
 });
 
-// shared by both on-phase-start tests: loc-idler carries a forced skill that
-// skips its owner's own discard phase; loc-vanilla carries no skills, so
-// seating it instead is the control case (phases run their body normally).
+// shared by the on-phase-start tests: loc-idler carries a forced skill that
+// skips its owner's own discard phase; loc-hesitant carries the optional
+// variant (offered, not forced); loc-vanilla carries no skills, so seating
+// it instead is the control case (phases run their body normally).
 const phaseSkipContent: ContentModule = {
   id: "loc-skip",
   version: "0.0.0",
@@ -117,9 +118,19 @@ const phaseSkipContent: ContentModule = {
         ctx.phase!.skipped = true;
       },
     },
+    {
+      id: "loc-lazy-opt", // optional variant: the owner is OFFERED the skip
+      at: "on-phase-start",
+      forced: false,
+      when: (ctx) => ctx.phase?.id === "discard" && ctx.phase.player === ctx.owner,
+      effect: (ctx) => {
+        ctx.phase!.skipped = true;
+      },
+    },
   ],
   characters: [
     { id: "loc-idler", maxHp: 1, skills: ["loc-lazy"] },
+    { id: "loc-hesitant", maxHp: 1, skills: ["loc-lazy-opt"] },
     { id: "loc-vanilla", maxHp: 4, skills: [] },
   ],
   modes: [
@@ -195,5 +206,66 @@ describe("on-phase-start and phase skip", () => {
       .filter((e) => e.t === "phase-ended" && e.player === "a")
       .map((e) => (e as { phase: string }).phase);
     expect(ended).toContain("discard");
+  });
+
+  // drives a (loc-hesitant, maxHp 1, hand 5 after draw) through its
+  // play-phase pass so the discard phase announces and the optional skip
+  // (loc-lazy-opt) is offered
+  function driveToOffer() {
+    const g = Game.create({
+      content: [phaseSkipContent],
+      mode: "loc-mode",
+      players: [
+        { id: "a", character: "loc-hesitant" },
+        { id: "b", character: "loc-vanilla" },
+      ],
+      seed: 5,
+      startingHandSize: 3,
+    });
+    const q = g.pending!;
+    g.submit({ player: "a", questionId: q.id, optionId: "pass" });
+    return g;
+  }
+
+  it("an optional skill is offered after phase-started, before any body question; yes skips the body", () => {
+    const g = driveToOffer();
+    // the FIRST question after discard's phase-started is the offer to the
+    // owner — the body (discard-to-limit) has not been reached yet
+    const sIdx = g.eventLog.findIndex(
+      (e) =>
+        e.t === "phase-started" &&
+        e.player === "a" &&
+        (e as { phase: string }).phase === "discard",
+    );
+    expect(sIdx).toBeGreaterThan(-1);
+    const firstQ = g.eventLog
+      .slice(sIdx + 1)
+      .find((e) => e.t === "question-asked");
+    expect(firstQ).toMatchObject({ question: { kind: "skill-offer", to: "a" } });
+    const offer = g.pending!;
+    expect(offer.kind).toBe("skill-offer");
+    expect(offer.to).toBe("a");
+    g.submit({ player: "a", questionId: offer.id, optionId: "yes" });
+    const askedA = g.eventLog.filter(
+      (e) =>
+        e.t === "question-asked" &&
+        e.question.kind === "discard-to-limit" &&
+        e.question.to === "a",
+    );
+    expect(askedA).toHaveLength(0); // body voided
+    const ended = g.eventLog
+      .filter((e) => e.t === "phase-ended" && e.player === "a")
+      .map((e) => (e as { phase: string }).phase);
+    expect(ended).toContain("discard"); // start/end still pair
+  });
+
+  it("declining the offer lets the phase body run", () => {
+    const g = driveToOffer();
+    const offer = g.pending!;
+    expect(offer.kind).toBe("skill-offer");
+    g.submit({ player: "a", questionId: offer.id, optionId: "no" });
+    const dq = g.pending!;
+    expect(dq.kind).toBe("discard-to-limit");
+    expect(dq.to).toBe("a"); // hand 5 over limit 1: the body DID run
   });
 });

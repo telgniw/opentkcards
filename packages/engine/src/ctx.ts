@@ -86,7 +86,9 @@ export interface TriggerContext extends EffectContext {
   };
   dying?: { player: PlayerId };
   // mutable payload for on-phase-start: setting skipped voids the phase body
-  // (start/end events still pair; nothing inside the phase runs)
+  // (start/end events still pair; nothing inside the phase runs). Ruling:
+  // last write wins within one pass — a later skill (seat order) may re-skip
+  // or un-skip a phase an earlier skill already toggled.
   phase?: { id: string; player: PlayerId; skipped: boolean };
 }
 
