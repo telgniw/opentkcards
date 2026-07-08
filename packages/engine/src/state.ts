@@ -102,8 +102,9 @@ export function applyEvent(s: GameState, e: GameEvent): void {
       for (const id of e.cards)
         if (!from.some((c) => c.instanceId === id))
           throw new Error(`card ${id} not in source zone`);
-      // reactive response plays (e.g. fx-shield answering fx-zap) count
-      // toward the active player's play-phase plays, unlike proactive uses
+      // reactive response plays (a card played to answer another card, via
+      // a response window) count toward the active player's play-phase
+      // plays, unlike proactive uses
       if (
         e.reason === "response" &&
         s.turn &&

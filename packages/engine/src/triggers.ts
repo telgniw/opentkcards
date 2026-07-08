@@ -168,10 +168,10 @@ class TriggerQueueFrame extends Frame {
         return; // let any pushed frames run before the next trigger
       }
       // on-death caveat: an optional (non-forced) on-death skill owned by the
-      // dying player would prompt that dead player's agent here. No such
-      // content exists in milestone 1 (fx-legacy is forced); whether to
-      // prompt, auto-fire, or skip is deliberately deferred to base-set
-      // planning.
+      // dying player would prompt that dead player's agent here. No loaded
+      // content defines one yet (every on-death skill shipped so far is
+      // forced); whether to prompt, auto-fire, or skip is deliberately
+      // deferred until such a skill exists.
       this.dedupe?.add(skillKey(item)); // offer time: no double-offer on re-fire
       g._ask(this, {
         id: g._nextQuestionId(),
