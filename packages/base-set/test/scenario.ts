@@ -1,5 +1,6 @@
 import {
   Game,
+  type CardDef,
   type ContentModule,
   type GameEvent,
   type PlayerId,
@@ -33,11 +34,17 @@ export class Scenario {
   readonly g: Game;
   readonly ids: PlayerId[];
 
-  constructor(seats: SeatSpec[], opts?: { seed?: number; phases?: "play-only" | "full" }) {
+  constructor(
+    seats: SeatSpec[],
+    opts?: { seed?: number; phases?: "play-only" | "full"; extraCards?: CardDef[] },
+  ) {
     this.ids = seats.map((_, i) => `p${i + 1}`);
     const scenarioModule: ContentModule = {
       id: "scenario",
       version: "0.0.0",
+      // test-only card defs injected for this scenario only; their copies
+      // join the shuffled draw pile alongside base-set's cards
+      cards: opts?.extraCards ?? [],
       // the skill-less default character every unspecified seat uses
       characters: [{ id: "sc-blank", maxHp: 4, skills: [] }],
       modes: [

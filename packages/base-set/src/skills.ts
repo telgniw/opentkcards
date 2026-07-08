@@ -1,0 +1,154 @@
+import type { SkillDef, TriggerContext } from "@opencards/engine";
+import { SKILL } from "./ids.js";
+
+export const skills: SkillDef[] = [
+  {
+    // gain the card that dealt the damage (still mid-resolution only). In a
+    // duel the damaging card is the duel itself; attacks played inside it
+    // are already discarded and unclaimable.
+    id: SKILL.claimDamageCard,
+    at: "after-damage-applied",
+    forced: false,
+    when: (ctx) =>
+      ctx.damage !== undefined &&
+      ctx.damage.target === ctx.owner &&
+      ctx.damage.applied &&
+      ctx.damage.card !== undefined &&
+      ctx.inResolution(ctx.damage.card.instanceId),
+    effect: (ctx) =>
+      ctx.moveCards(
+        [ctx.damage!.card!.instanceId],
+        { zone: "resolution" },
+        { zone: "hand", owner: ctx.owner },
+        "claim-damage-card",
+      ),
+  },
+  {
+    // take one card from the damage source: blind hand pick or exact
+    // equipment pick; the card goes to hand. Once per damage event.
+    id: SKILL.claimSourceCard,
+    at: "after-damage-applied",
+    forced: false,
+    when: (ctx) =>
+      ctx.damage !== undefined &&
+      ctx.damage.target === ctx.owner &&
+      ctx.damage.applied &&
+      ctx.damage.source !== null &&
+      ctx.damage.source !== ctx.owner &&
+      (ctx.handOf(ctx.damage.source).length > 0 ||
+        ctx.equipmentOf(ctx.damage.source).length > 0),
+    effect: (ctx) => {
+      const source = ctx.damage!.source!;
+      const hand = ctx.handOf(source);
+      const equipment = ctx.equipmentOf(source);
+      const choices = [
+        ...(hand.length > 0 ? [{ id: "hand", label: "zone.hand" }] : []),
+        ...equipment.map((c) => ({ id: `equip:${c.instanceId}`, label: `card.${c.defId}` })),
+      ];
+      ctx.chooseOption(ctx.owner, "q.pick-zone", choices, (id) => {
+        if (id === "hand") {
+          const card = ctx.randomHandCard(source);
+          if (card)
+            ctx.moveCards([card.instanceId], { zone: "hand", owner: source }, { zone: "hand", owner: ctx.owner }, "claim-source-card");
+          return;
+        }
+        const instanceId = Number(id.slice("equip:".length));
+        if (ctx.equipmentOf(source).some((c) => c.instanceId === instanceId))
+          ctx.moveCards([instanceId], { zone: "equipment", owner: source }, { zone: "hand", owner: ctx.owner }, "claim-source-card");
+      });
+    },
+  },
+  {
+    // per POINT of damage: draw two, then give each drawn card to any player
+    // (self included = keep). The engine offer covers point 1; points 2..n
+    // re-offer through an explicit yes/no choice so each point stays
+    // declinable, preserving the classic per-point activations.
+    id: SKILL.drawTwoDistribute,
+    at: "after-damage-applied",
+    forced: false,
+    when: (ctx) =>
+      ctx.damage !== undefined && ctx.damage.target === ctx.owner && ctx.damage.applied,
+    effect: (ctx) => activateDistribute(ctx, ctx.damage!.amount),
+  },
+  {
+    // discard a heart hand card to transfer the whole incoming damage to
+    // another player (never self); the companion skill below pays the
+    // receiver's draws after the damage lands.
+    id: SKILL.damageRedirect,
+    at: "before-damage-applied",
+    forced: false,
+    when: (ctx) =>
+      ctx.damage !== undefined &&
+      ctx.damage.target === ctx.owner &&
+      ctx.damage.amount > 0 &&
+      ctx.handOf(ctx.owner).some((c) => c.suit === "heart"),
+    effect: (ctx) => {
+      const hearts = ctx.handOf(ctx.owner).filter((c) => c.suit === "heart");
+      ctx.chooseOption(
+        ctx.owner,
+        "q.pick-heart",
+        hearts.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
+        (cardId) => {
+          const instanceId = Number(cardId.slice("card:".length));
+          const receivers = ctx.alivePlayers().filter((p) => p !== ctx.owner);
+          ctx.chooseOption(
+            ctx.owner,
+            "q.pick-transfer-target",
+            receivers.map((p) => ({ id: p, label: `seat.${p}` })),
+            (target) => {
+              ctx.moveCards([instanceId], { zone: "hand", owner: ctx.owner }, { zone: "discard" }, "damage-redirect");
+              ctx.damage!.target = target;
+              ctx.damage!.redirected = { by: ctx.owner };
+            },
+          );
+        },
+      );
+    },
+  },
+  {
+    // companion rider: after redirected damage lands, the receiver draws
+    // their lost hp. Forced; fires only for the redirecting owner's marker.
+    id: SKILL.damageRedirectDraw,
+    at: "after-damage-applied",
+    forced: true,
+    when: (ctx) =>
+      ctx.damage !== undefined && ctx.damage.redirected?.by === ctx.owner && ctx.damage.applied,
+    effect: (ctx) => {
+      const receiver = ctx.damage!.target;
+      const lost = ctx.maxHpOf(receiver) - ctx.hpOf(receiver);
+      if (lost > 0) ctx.draw(receiver, lost);
+    },
+  },
+];
+
+function activateDistribute(ctx: TriggerContext, points: number): void {
+  if (points <= 0) return;
+  distributePoint(ctx, () => {
+    if (points > 1)
+      ctx.chooseOption(
+        ctx.owner,
+        "q.activate-again",
+        [{ id: "yes", label: "opt.yes" }, { id: "no", label: "opt.no" }],
+        (id) => { if (id === "yes") activateDistribute(ctx, points - 1); },
+      );
+  });
+}
+
+function distributePoint(ctx: TriggerContext, done: () => void): void {
+  ctx.draw(ctx.owner, 2);
+  const hand = ctx.handOf(ctx.owner);
+  const drawn = hand.slice(-2).map((c) => c.instanceId);
+  const giveOne = (instanceId: number, next: () => void) => {
+    ctx.chooseOption(
+      ctx.owner,
+      "q.give-card",
+      ctx.alivePlayers().map((p) => ({ id: p, label: `seat.${p}` })),
+      (to) => {
+        if (to !== ctx.owner)
+          ctx.moveCards([instanceId], { zone: "hand", owner: ctx.owner }, { zone: "hand", owner: to }, "distribute");
+        next();
+      },
+    );
+  };
+  giveOne(drawn[0]!, () => giveOne(drawn[1]!, done));
+}
