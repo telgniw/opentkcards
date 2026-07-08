@@ -5,6 +5,7 @@ import type { ModeDef } from "./content.js";
 import type { PlayerId } from "./events.js";
 import { makePhaseContext } from "./ctx.js";
 import { player } from "./state.js";
+import { fireTriggers } from "./triggers.js";
 
 export class TurnDirector extends Frame {
   private seatIdx = -1;
@@ -42,7 +43,9 @@ export class TurnDirector extends Frame {
 }
 
 class PhaseFrame extends Frame {
-  private started = false;
+  private stage: "announce" | "body" | "end" = "announce";
+  private payload: { id: string; player: PlayerId; skipped: boolean } | null =
+    null;
   constructor(
     private phaseId: string,
     private player: PlayerId,
@@ -51,10 +54,16 @@ class PhaseFrame extends Frame {
     super();
   }
   proceed(g: Game): void {
-    if (!this.started) {
-      this.started = true;
+    if (this.stage === "announce") {
+      this.stage = "body";
       g._emit({ t: "phase-started", player: this.player, phase: this.phaseId });
-      this.body(); // may push child frames on top of this one
+      this.payload = { id: this.phaseId, player: this.player, skipped: false };
+      fireTriggers(g, "on-phase-start", { phase: this.payload });
+      return; // trigger queue (if any) runs above us
+    }
+    if (this.stage === "body") {
+      this.stage = "end";
+      if (!this.payload!.skipped) this.body(); // may push child frames
       return;
     }
     g._emit({ t: "phase-ended", player: this.player, phase: this.phaseId });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
+import type { ContentModule } from "../src/content.js";
 import { fixtures } from "./fixtures.js";
 
 function newGame(seed = 1, players = ["p1", "p2", "p3"]) {
@@ -84,5 +85,115 @@ describe("game setup and turn flow", () => {
     passTurn("p3");
     expect(g.pending?.to).toBe("p1");
     expect(g.eventLog.filter((e) => e.t === "turn-started")).toHaveLength(4);
+  });
+});
+
+// shared by both on-phase-start tests: loc-idler carries a forced skill that
+// skips its owner's own discard phase; loc-vanilla carries no skills, so
+// seating it instead is the control case (phases run their body normally).
+const phaseSkipContent: ContentModule = {
+  id: "loc-skip",
+  version: "0.0.0",
+  cards: [
+    {
+      id: "loc-pad2",
+      type: "basic",
+      copies: Array.from({ length: 8 }, (_, i) => ({
+        suit: "spade" as const,
+        rank: i + 2,
+      })),
+      targets: { count: 0 },
+      playableWhen: () => false,
+      resolve: () => {},
+    },
+  ],
+  skills: [
+    {
+      id: "loc-lazy",
+      at: "on-phase-start",
+      forced: true,
+      when: (ctx) => ctx.phase?.id === "discard" && ctx.phase.player === ctx.owner,
+      effect: (ctx) => {
+        ctx.phase!.skipped = true;
+      },
+    },
+  ],
+  characters: [
+    { id: "loc-idler", maxHp: 1, skills: ["loc-lazy"] },
+    { id: "loc-vanilla", maxHp: 4, skills: [] },
+  ],
+  modes: [
+    {
+      id: "loc-mode",
+      seats: { min: 2, max: 2 },
+      setup: () => {},
+      phases: [
+        { id: "draw", run: (ctx, p) => ctx.draw(p, 2) },
+        { id: "play", run: (ctx, p) => ctx.playLoop(p) },
+        { id: "discard", run: (ctx, p) => ctx.enforceHandLimit(p, ctx.hpOf(p)) },
+      ],
+      onDeath: () => null,
+    },
+  ],
+};
+
+describe("on-phase-start and phase skip", () => {
+  it("a trigger can skip the upcoming phase; start and end events still pair", () => {
+    const g = Game.create({
+      content: [phaseSkipContent],
+      mode: "loc-mode",
+      players: [
+        { id: "a", character: "loc-idler" },
+        { id: "b", character: "loc-vanilla" },
+      ],
+      seed: 5,
+      startingHandSize: 3,
+    });
+    // a: maxHp 1, hand 3+2=5 after draw. Drive a's play phase to a pass,
+    // then WITHOUT the skip, discard-to-limit would have to ask a.
+    const q = g.pending!;
+    g.submit({ player: "a", questionId: q.id, optionId: "pass" });
+    const askedA = g.eventLog.filter(
+      (e) =>
+        e.t === "question-asked" &&
+        e.question.kind === "discard-to-limit" &&
+        e.question.to === "a",
+    );
+    expect(askedA).toHaveLength(0);
+    const started = g.eventLog
+      .filter((e) => e.t === "phase-started" && e.player === "a")
+      .map((e) => (e as { phase: string }).phase);
+    expect(started).toContain("discard"); // skip still records the pair
+    const ended = g.eventLog
+      .filter((e) => e.t === "phase-ended" && e.player === "a")
+      .map((e) => (e as { phase: string }).phase);
+    expect(ended).toContain("discard");
+  });
+
+  it("without a skip, phases run their body", () => {
+    // same module but seat a as loc-vanilla too (no skill): after a passes
+    // play, discard-to-limit MUST ask a (hand 5, limit 4). Confirms the new
+    // trigger firing changes nothing when no skill reacts.
+    const g = Game.create({
+      content: [phaseSkipContent],
+      mode: "loc-mode",
+      players: [
+        { id: "a", character: "loc-vanilla" },
+        { id: "b", character: "loc-vanilla" },
+      ],
+      seed: 5,
+      startingHandSize: 3,
+    });
+    const q = g.pending!;
+    expect(q.kind).toBe("play-phase-action");
+    g.submit({ player: "a", questionId: q.id, optionId: "pass" });
+    const dq = g.pending!;
+    expect(dq.kind).toBe("discard-to-limit");
+    expect(dq.to).toBe("a");
+    g.submit({ player: "a", questionId: dq.id, optionId: dq.options[0]!.id });
+    const ended = g.eventLog
+      .filter((e) => e.t === "phase-ended" && e.player === "a")
+      .map((e) => (e as { phase: string }).phase);
+    expect(ended).toContain("discard");
   });
 });

@@ -85,6 +85,9 @@ export interface TriggerContext extends EffectContext {
     cancelled?: boolean;
   };
   dying?: { player: PlayerId };
+  // mutable payload for on-phase-start: setting skipped voids the phase body
+  // (start/end events still pair; nothing inside the phase runs)
+  phase?: { id: string; player: PlayerId; skipped: boolean };
 }
 
 export interface PhaseContext extends EffectContext {

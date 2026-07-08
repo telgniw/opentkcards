@@ -1,4 +1,4 @@
-export const ENGINE_VERSION = "0.0.1";
+export const ENGINE_VERSION = "0.0.2";
 export { Game, type GameConfig, type SubmitResult } from "./game.js";
 export {
   buildRegistry,
