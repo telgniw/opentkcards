@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Game, type DeathContext } from "@opencards/engine";
+import { Game } from "@opencards/engine";
 import { baseSet, makeHiddenRolesMode, CHARACTER, ROLE } from "../src/index.js";
-import { hiddenRolesOnDeath } from "../src/mode.js";
 import { scenario } from "./scenario.js";
 
 const roster = Object.values(CHARACTER);
@@ -103,7 +102,7 @@ describe("death rules and verdicts", () => {
     expect(s.hand("p1")).toHaveLength(0);
   });
 
-  it("leader death: rebels win as a team, dead rebels included", () => {
+  it("leader death: rebels win as a team", () => {
     const s = scenario(
       [
         { role: "rebel", hand: ["attack:heart:4"] },
@@ -118,6 +117,38 @@ describe("death rules and verdicts", () => {
     s.pass("p2"); s.pass("p3"); s.pass("p4"); s.pass("p1");
     expect(s.g.finished).toBe(true);
     expect([...s.g.winners].sort()).toEqual(["p1", "p3"]);
+  });
+
+  it("a rebel who already died still wins when the leader falls", () => {
+    // Regression pin: the rebels-win computation must not filter by
+    // aliveness. p1 kills fellow rebel p2 first (both attack targets are
+    // adjacent to p1 — base attack range is 1), then kills the leader on
+    // p1's next turn; dead p2 must appear in the winners.
+    const s = scenario(
+      [
+        { role: "rebel", hand: ["attack:heart:4", "attack:spade:3"] },
+        { role: "rebel", hp: 1 },
+        { role: "guardian" },
+        { role: "leader", hp: 1 },
+      ],
+      { deathRules: "hidden-roles" },
+    );
+    // turn 1: p1 kills p2 (rebel-kill reward pays p1 three cards, incidental)
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    s.pass("p2"); s.pass("p3"); s.pass("p4"); s.pass("p1"); // rescue all-pass
+    expect(s.g.state.players[1]!.alive).toBe(false);
+    s.pass("p1"); // end p1's play phase
+    // dead p2 is skipped; p3 and p4 pass their turns
+    s.pass("p3");
+    s.pass("p4");
+    // p1's next turn: kill the leader
+    s.play("p1", "attack", "p4");
+    s.pass("p4");
+    s.pass("p4"); s.pass("p1"); s.pass("p3"); // rescue: dying first, then seat order
+    expect(s.g.finished).toBe(true);
+    expect(s.g.state.players[1]!.alive).toBe(false);
+    expect([...s.g.winners].sort()).toEqual(["p1", "p2"]);
   });
 
   it("leader death with only the traitor left standing: traitor wins alone", () => {
@@ -150,44 +181,49 @@ describe("death rules and verdicts", () => {
     expect([...s.g.winners].sort()).toEqual(["p1", "p3"]);
   });
 
-  // A DEAD killer must never be rewarded: cards drawn into a corpse's hand
-  // strand there permanently (DeathCleanupFrame has already run for THAT
-  // corpse by the time it happens; a killer who dies mid-resolution would
-  // never get a cleanup pass of its own).
+  // A DEAD killer must never be rewarded: the killer's own DeathCleanupFrame
+  // already discarded their zones, and no cleanup pass ever runs again, so a
+  // reward drawn into their hand would strand permanently.
   //
-  // This is not reachable end-to-end through Game.create + scenario() today:
-  // base-set has no on-death/deathrattle skill and no card resolve that
-  // issues a second dealDamage within one card's resolution (grep confirms
-  // the only ctx.dealDamage call sites are the attack and duel resolves, one
-  // call each), so nothing in current content can kill the attacker before
-  // the original target's own death finishes resolving. Rather than script
-  // an unreachable scenario, this asserts the guard directly against
-  // hiddenRolesOnDeath with a hand-built DeathContext whose killer is
-  // already dead.
-  it("hiddenRolesOnDeath pays no reward when the killer is already dead", () => {
-    let drawCalls = 0;
-    let moveCalls = 0;
-    const state = {
-      players: [
-        { id: "p1", role: { id: ROLE.traitor, revealed: false }, alive: false },
-        { id: "p2", role: { id: ROLE.rebel, revealed: false }, alive: true },
+  // This IS reachable with base-set content. The deflector's damage-redirect
+  // may retarget a sweep portion's damage onto the CASTER (the receiver list
+  // excludes only the deflector), killing the caster mid-sweep. The sweep
+  // continues — each portion's continuation frame is pushed before its
+  // damage frame — so later portions still deal damage sourced from the
+  // now-dead caster. Here the last swept target is a rebel at 1 hp: their
+  // death reaches hiddenRolesOnDeath with killer = the dead caster, and the
+  // killer-aliveness guard must block the 3-card reward.
+  it("a dead killer gets no reward: cards must not strand in a corpse hand", () => {
+    const s = scenario(
+      [
+        { role: "guardian", hp: 1, hand: ["mass-attack-ranged"] },
+        { character: CHARACTER.deflector, role: "traitor", hand: ["heal:heart:3"] },
+        { role: "rebel", hp: 1 },
       ],
-    };
-    const ctx = {
-      state,
-      killer: "p1",
-      draw: () => {
-        drawCalls++;
-      },
-      handOf: () => [],
-      moveCards: () => {
-        moveCalls++;
-      },
-    } as unknown as DeathContext;
-
-    hiddenRolesOnDeath(ctx, "p2");
-
-    expect(drawCalls).toBe(0);
-    expect(moveCalls).toBe(0);
+      { deathRules: "hidden-roles" },
+    );
+    s.play("p1", "mass-attack-ranged");
+    // p2's portion: negate window all-passes; p2 declines the dodge demand
+    s.pass("p1"); s.pass("p2"); s.pass("p3");
+    s.pass("p2");
+    // the deflector redirects the portion's damage onto the caster
+    s.choose("p2", "yes");
+    s.answer("p2", (o) => o.label === "card.heal");
+    s.choose("p2", "p1");
+    // p1 dies: rescue all-passes (dying first, then seat order)
+    s.pass("p1"); s.pass("p2"); s.pass("p3");
+    expect(s.g.state.players[0]!.alive).toBe(false);
+    // p3's portion proceeds, sourced from the dead caster: negate window
+    // (skips dead p1), dodge demand declined, rescue all-passes
+    s.pass("p2"); s.pass("p3");
+    s.pass("p3");
+    s.pass("p3"); s.pass("p2");
+    expect(s.g.state.players[2]!.alive).toBe(false);
+    // the killing blow really came from the corpse
+    const lastDmg = s.events().filter((e) => e.t === "damage-applied").at(-1)!;
+    expect(lastDmg).toMatchObject({ source: "p1", target: "p3", amount: 1 });
+    // the rebel-kill reward must NOT be paid into the dead killer's hand
+    expect(s.hand("p1")).toHaveLength(0);
+    expect(s.g.finished).toBe(false); // traitor p2 still alive: game goes on
   });
 });
