@@ -39,6 +39,7 @@ describe("role dealing", () => {
     expect(leader.role).toMatchObject({ id: ROLE.leader, revealed: true });
     const base = baseSet.characters!.find((c) => c.id === leader.character.id)!.maxHp;
     expect(leader.maxHp).toBe(base + 1);
+    expect(leader.hp).toBe(base + 1); // the bonus point arrives filled, not as a wound
     const firstTurn = g.eventLog.find((e) => e.t === "turn-started")!;
     expect(firstTurn).toMatchObject({ player: leader.id });
   });
@@ -64,6 +65,38 @@ describe("role dealing", () => {
     const roles = g.state.players.map((p) => p.role!.id);
     expect(roles.filter((r) => r === ROLE.rebel)).toHaveLength(2);
     expect(roles.filter((r) => r === ROLE.guardian)).toHaveLength(0);
+  });
+
+  it("a table without rebels is rejected at setup", () => {
+    // the leader-death verdict pays the rebel team; a rebel-less house rule
+    // would end such games with nobody winning
+    const bad = { ...makeHiddenRolesMode({ 4: { leader: 1, guardian: 2, rebel: 0, traitor: 1 } }), id: "bad" };
+    expect(() =>
+      Game.create({
+        content: [{ ...baseSet, modes: [] }, { id: "host", version: "0.0.0", modes: [bad] }],
+        mode: "bad",
+        players: Array.from({ length: 4 }, (_, i) => ({ id: `p${i + 1}`, character: roster[i]! })),
+        seed: 1,
+      }),
+    ).toThrow("at least one rebel required");
+  });
+
+  it("role dealing is deterministic per seed and differs across seeds", () => {
+    const dealt = (seed: number) =>
+      realGame(5, seed).state.players.map((p) => p.role!.id);
+    // exact pin: recreating the game from the same seed re-deals identically
+    // (state.rng drives the deal; this fails if the deal stops consuming it)
+    expect(dealt(1)).toEqual([
+      ROLE.leader,
+      ROLE.traitor,
+      ROLE.guardian,
+      ROLE.rebel,
+      ROLE.rebel,
+    ]);
+    expect(dealt(1)).toEqual(dealt(1));
+    // a diverging seed proves the role deck is actually shuffled: without
+    // the shuffle every seed would deal the constructed guardian-first order
+    expect(dealt(2)).not.toEqual(dealt(1));
   });
 });
 
@@ -165,7 +198,7 @@ describe("death rules and verdicts", () => {
     expect([...s.g.winners]).toEqual(["p1"]);
   });
 
-  it("last rebel-side threat dead: leader team wins including dead guardians", () => {
+  it("last rebel-side threat dead: leader team wins", () => {
     const s = scenario(
       [
         { role: "leader", hand: ["attack:heart:4"] },
@@ -178,6 +211,36 @@ describe("death rules and verdicts", () => {
     s.pass("p2");
     s.pass("p2"); s.pass("p3"); s.pass("p1");
     expect(s.g.finished).toBe(true);
+    expect([...s.g.winners].sort()).toEqual(["p1", "p3"]);
+  });
+
+  it("a guardian who already died still wins when the last threat falls", () => {
+    // Regression pin mirroring the dead-rebel case: the leader-team-win
+    // branch must not filter winners by aliveness either. The traitor kills
+    // the guardian first; the leader then kills the traitor, and the DEAD
+    // guardian must appear in the winners.
+    const s = scenario(
+      [
+        { role: "leader", hand: ["attack:heart:4"] },
+        { role: "traitor", hp: 1, hand: ["attack:spade:3"] },
+        { role: "guardian", hp: 1 },
+      ],
+      { deathRules: "hidden-roles" },
+    );
+    s.pass("p1"); // turn 1: the leader holds fire
+    // turn 2: the traitor kills the guardian
+    s.play("p2", "attack", "p3");
+    s.pass("p3");
+    s.pass("p3"); s.pass("p1"); s.pass("p2"); // rescue: dying first, then seat order
+    expect(s.g.state.players[2]!.alive).toBe(false);
+    expect(s.g.finished).toBe(false); // the traitor still threatens: no verdict yet
+    s.pass("p2"); // end the traitor's play phase
+    // turn 3 (dead guardian skipped): the leader kills the traitor
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    s.pass("p2"); s.pass("p1"); // rescue: dead p3 is skipped
+    expect(s.g.finished).toBe(true);
+    expect(s.g.state.players[2]!.alive).toBe(false);
     expect([...s.g.winners].sort()).toEqual(["p1", "p3"]);
   });
 

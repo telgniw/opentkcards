@@ -27,6 +27,9 @@ export function makeHiddenRolesMode(table: RoleTable = DEFAULT_ROLE_TABLE): Mode
       const row = table[state.players.length];
       if (!row) throw new Error(`no role row for ${state.players.length} players`);
       if (row.leader !== 1) throw new Error("exactly one leader required");
+      // the leader-death verdict pays the rebel team: a rebel-less table
+      // would end such games with empty winners, so reject it up front
+      if (row.rebel < 1) throw new Error("at least one rebel required");
       const deck: string[] = [
         ...Array.from({ length: row.guardian }, () => ROLE.guardian),
         ...Array.from({ length: row.rebel }, () => ROLE.rebel),
