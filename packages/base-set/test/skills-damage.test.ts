@@ -225,4 +225,30 @@ describe("damage-redirect", () => {
     );
     expect(p3Offers).toHaveLength(1);
   });
+
+  it("dead redirect receiver draws nothing; their hand is cleaned up, not restocked", () => {
+    const s = scenario([
+      { hand: ["attack"] },
+      { character: CHARACTER.deflector, hand: ["heal:heart:3"] },
+      { hp: 1, hand: ["dodge"] }, // receiver dies to the redirected point
+    ]);
+    const drawPileBefore = s.g.state.draw.length;
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // no dodge card; declines the response window
+    s.choose("p2", "yes"); // damage-redirect offer
+    s.answer("p2", (o) => o.label === "card.heal");
+    s.choose("p2", "p3"); // redirect the lethal point onto hp-1 p3
+    // rescue window cycles from the dying player; all pass -> p3 dies
+    expect(s.q().kind).toBe("rescue-window");
+    s.pass("p3"); s.pass("p1"); s.pass("p2");
+    expect(s.g.state.players[2]!.alive).toBe(false);
+    // cleanup discarded p3's dodge, and the rider drew NOTHING for the corpse
+    expect(s.hand("p3")).toHaveLength(0);
+    expect(s.g.state.draw).toHaveLength(drawPileBefore); // draw pile untouched by the rider
+    // nothing left circulation beyond the redirect discard and normal flow:
+    // attack (after-play), heal (redirect cost), dodge (death cleanup)
+    expect(s.g.state.discard.map((c) => c.defId).sort()).toEqual(["attack", "dodge", "heal"]);
+    expect(s.q().kind).toBe("play-phase-action");
+    expect(s.q().to).toBe("p1");
+  });
 });

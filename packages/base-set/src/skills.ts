@@ -81,7 +81,11 @@ export const skills: SkillDef[] = [
       ctx.damage !== undefined &&
       ctx.damage.target === ctx.owner &&
       ctx.damage.amount > 0 &&
-      ctx.handOf(ctx.owner).some((c) => c.suit === "heart"),
+      ctx.handOf(ctx.owner).some((c) => c.suit === "heart") &&
+      // defensive: with no receiver the transfer choice would have zero
+      // options (currently unreachable — damage at self implies another
+      // player exists — but a zero-option chooseOption is an engine error)
+      ctx.alivePlayers().some((p) => p !== ctx.owner),
     effect: (ctx) => {
       const hearts = ctx.handOf(ctx.owner).filter((c) => c.suit === "heart");
       ctx.chooseOption(
@@ -115,6 +119,7 @@ export const skills: SkillDef[] = [
       ctx.damage !== undefined && ctx.damage.redirected?.by === ctx.owner && ctx.damage.applied,
     effect: (ctx) => {
       const receiver = ctx.damage!.target;
+      if (!ctx.alivePlayers().includes(receiver)) return; // dead receiver draws nothing (classic ruling; prevents the corpse-hand card strand)
       const lost = ctx.maxHpOf(receiver) - ctx.hpOf(receiver);
       if (lost > 0) ctx.draw(receiver, lost);
     },
@@ -135,10 +140,13 @@ function activateDistribute(ctx: TriggerContext, points: number): void {
 }
 
 function distributePoint(ctx: TriggerContext, done: () => void): void {
+  // guard on the ACTUAL drawn count: a draw fizzles with both piles empty,
+  // so the tail delta (draws append to hand) may hold fewer than 2 cards
+  const before = ctx.handOf(ctx.owner).length;
   ctx.draw(ctx.owner, 2);
-  const hand = ctx.handOf(ctx.owner);
-  const drawn = hand.slice(-2).map((c) => c.instanceId);
-  const giveOne = (instanceId: number, next: () => void) => {
+  const drawn = ctx.handOf(ctx.owner).slice(before).map((c) => c.instanceId);
+  const giveOne = (instanceId: number | undefined, next: () => void) => {
+    if (instanceId === undefined) return next(); // card never arrived: skip
     ctx.chooseOption(
       ctx.owner,
       "q.give-card",
@@ -150,5 +158,5 @@ function distributePoint(ctx: TriggerContext, done: () => void): void {
       },
     );
   };
-  giveOne(drawn[0]!, () => giveOne(drawn[1]!, done));
+  giveOne(drawn[0], () => giveOne(drawn[1], done));
 }
