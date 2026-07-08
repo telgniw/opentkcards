@@ -148,6 +148,16 @@ built in `src/ctx.ts`.
   outcome. Windows nest LIFO.
 - `chooseOption(player, prompt, choices, onChosen)`: ask a player to
   pick one choice; `onChosen` receives the picked id.
+- `equipmentOf(player)`: that player's equipped cards, read-only.
+- `heal(player, amount)`: raise hp toward maxHp; a no-op past maxHp or
+  on a dead player.
+- `randomHandCard(player)`: a deterministic blind pick from a hand
+  (consumes `state.rng`); null when the hand is empty.
+- `equip(card)`: move an equipped-type card from resolution into the
+  caster's matching slot, discarding whatever already occupies it.
+- `characterOf(player)`, `maxHpOf(player)`, `inResolution(instanceId)`,
+  `playsThisPlayPhase(player, defId)`: read helpers so trigger and
+  effect code can express conditions without touching state directly.
 
 ### TriggerContext
 
@@ -156,7 +166,8 @@ Extends EffectContext; passed to a skill's when and effect.
 - `owner`: id of the skill's owner.
 - Payload for the firing timing point, when applicable: `damage` (a
   DamagePayload), `playedCard` (player, card, targets, and cancelled on
-  the after seam), `dying` (the dying player).
+  the after seam), `dying` (the dying player), `phase` (id, player, and
+  a mutable `skipped` flag for on-phase-start).
 
 ### PhaseContext
 
@@ -164,6 +175,16 @@ Extends EffectContext; passed to a phase's run function.
 
 - `playLoop(player)`: run the play-or-pass loop for that player.
 - `enforceHandLimit(player, limit)`: force discards down to limit.
+
+### DeathContext
+
+Extends EffectContext; passed to a mode's `onDeath`. `self` is bound to
+the dying player, so ops must name their player explicitly.
+
+- `state`: read-only raw GameState, for the role and win-condition
+  reads a filtered facade cannot express.
+- `killer`: whoever dealt the killing blow, or null; may already be
+  dead, since a deathrattle can kill them before cleanup runs.
 
 ### DamagePayload
 
@@ -173,6 +194,14 @@ reference and may modify amount or target; the engine re-reads both
 when applying, so mutation in that window is honored. applied is set
 true only if damage actually landed, before after-damage-applied
 fires, letting after-damage skills tell landed damage from a no-op.
+
+### Rescue windows
+
+When lethal damage would drop a player to 0 hp and any loaded content
+defines a `rescue`-flagged card, a rescue window opens before death is
+declared: alive players in seat order starting at the dying player may
+each play any number of rescue cards, one deficit point per card, until
+the deficit clears (hp resets to 1) or everyone passes.
 
 ### Timing points
 
@@ -189,9 +218,31 @@ The TimingPoint values that fire today:
   no-op damage (applied false); skipped if the blow ended the game.
 - `on-death`: after player-died is emitted, while the dying player's
   zones are still intact; their own forced skills still fire.
+- `on-phase-start`: before a phase's run function executes; a skill may
+  set `ctx.phase.skipped = true` to void the phase body (start/end
+  events still pair; nothing inside the phase runs).
 
-Phase-boundary and targeting timing points arrive with the base-set
-milestone, when content drives them.
+Targeting timing points arrive with a later milestone, when content
+drives them.
+
+### StatModifiers
+
+`CardDef.modifiers` (meaningful while equipped) and `SkillDef.modifiers`
+(passive) both take a StatModifiers object, summed across every source
+a player holds: `distanceFromOthers` (added to the distance others
+compute toward this player), `distanceToOthers` (added to the distance
+this player computes toward others), `attackRange` (attack range
+contribution; effective range is the max across contributions, floored
+at 1).
+
+### RulesQuery
+
+Read-only facade for `playableWhen` and target `filter` predicates;
+deliberately does not expose GameState. `hpOf`, `maxHpOf`, `characterOf`,
+`distance`, `attackRange`, `usesThisPlayPhase` (proactive plays only),
+and `playsThisPlayPhase` (proactive and reactive) mirror the same-named
+EffectContext reads, so predicate code and effect code share one mental
+model of state.
 
 ## Determinism contract
 
@@ -204,6 +255,6 @@ contract.
 
 ## Status
 
-This package is milestone 1: engine core plus fixture content used for
-tests and simulation. A real card set arrives in a later milestone. The
-API is 0.x and may change without notice.
+This package is the engine core: content-free, with fixture content used
+for its own tests and simulation. The first real card set lives in
+`packages/base-set`. The API is 0.x and may change without notice.

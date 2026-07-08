@@ -5,8 +5,8 @@ for hidden-role card games, set in the public-domain classic Romance of the
 Three Kingdoms. It is a clean-room design: no code, artwork, names, or visual
 trade dress from any commercial card game is used.
 
-Status: the headless core rules engine and self-play simulator are
-implemented; the base-set content milestone is next. No UI or networking yet.
+Status: engine core and base set implemented; next: multiplayer server
+milestone. No UI or networking yet.
 
 ## Design
 
@@ -31,7 +31,7 @@ the final name.
 | ------------------- | ----------------------------------------------------- |
 | `packages/engine`   | Core rules engine, plugin and agent APIs              |
 | `packages/sim`      | Seeded self-play test harness                         |
-| `packages/base-set` | Base card set, characters, hidden-role mode (planned) |
+| `packages/base-set` | Base card set, characters, hidden-role mode           |
 
 ## Clean-room policy
 
@@ -46,8 +46,8 @@ the final name.
 ## Roadmap
 
 1. Core rules engine (done)
-2. Game content design: card list, naming, characters (current)
-3. Dedicated server and networking
+2. Game content design: card list, naming, characters (done)
+3. Dedicated server and networking (current)
 4. Web client with original visual identity
 5. AI opponents
 
