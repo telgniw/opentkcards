@@ -19,6 +19,10 @@ export interface RunResult {
   events: GameEvent[];
   artifact: ReplayArtifact;
   winners: readonly string[];
+  turns: number;
+  // final roles by player id, read host-side from authoritative state (the
+  // agent boundary is unaffected: agents still see only PlayerView)
+  roles: Record<string, string>;
 }
 
 export class StuckGameError extends Error {
@@ -99,5 +103,9 @@ export async function runGame(
     events: [...game.eventLog],
     artifact: artifact(),
     winners: game.winners,
+    turns,
+    roles: Object.fromEntries(
+      game.state.players.map((p) => [p.id, p.role?.id ?? "none"]),
+    ),
   };
 }

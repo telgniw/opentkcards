@@ -7,6 +7,9 @@ export default defineConfig({
       "@opencards/engine": fileURLToPath(
         new URL("./packages/engine/src/index.ts", import.meta.url),
       ),
+      "@opencards/base-set": fileURLToPath(
+        new URL("./packages/base-set/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {

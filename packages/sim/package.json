@@ -8,6 +8,7 @@
     "cli": "tsx src/cli.ts"
   },
   "dependencies": {
+    "@opencards/base-set": "workspace:*",
     "@opencards/engine": "workspace:*"
   }
 }

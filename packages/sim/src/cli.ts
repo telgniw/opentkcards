@@ -1,5 +1,4 @@
-// TODO: temporary bridge — swap for @opencards/base-set content in Plan 2
-import { fixtures } from "../../engine/test/fixtures.js";
+import { baseSet, CHARACTER } from "@opencards/base-set";
 import { runBatch } from "./batch.js";
 
 const arg = (name: string, dflt: number): number => {
@@ -17,16 +16,22 @@ const games = arg("games", 500);
 const baseSeed = arg("seed", 1);
 
 const report = await runBatch({
-  content: [fixtures],
-  mode: "fx-mode",
-  characters: ["fx-vanilla", "fx-bear", "fx-owl", "fx-martyr"],
-  playerCounts: [2, 3, 4, 5, 6, 7, 8],
+  content: [baseSet],
+  mode: "hidden-roles",
+  characters: Object.values(CHARACTER),
+  playerCounts: [4, 5, 6, 7, 8],
   games,
   baseSeed,
   turnCap: 200,
 });
 
 console.log(`completed ${report.completed}/${games}`);
+console.log(
+  `stats: avg-turns ${report.stats.avgTurns.toFixed(1)}, wins ` +
+    ["leader", "rebel", "traitor"]
+      .map((f) => `${f} ${report.stats.winsByFaction[f] ?? 0}`)
+      .join(", "),
+);
 for (const f of report.failures) console.error(`seed ${f.seed}: ${f.error}`);
 // completed must equal games: the gate must not pass green on zero work
 process.exit(
