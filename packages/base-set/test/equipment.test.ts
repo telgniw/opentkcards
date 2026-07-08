@@ -49,6 +49,29 @@ describe("equipment", () => {
     expect(() => s.play("p1", "attack", "p2")).toThrow(/no matching option/);
   });
 
+  it("black-guard ignores the wearer's own response-played black attacks", () => {
+    const s = scenario([
+      { hand: ["mass-attack-melee", "attack:club:3"] },
+      { hand: ["attack:spade:3"], equipment: ["armor-black-guard"] },
+    ]);
+    s.play("p1", "mass-attack-melee");
+    s.pass("p1"); s.pass("p2"); // negate window declined
+    // the wearer answers the portion with a BLACK attack: a response play is
+    // discarded directly and never enters resolution as a played card, so
+    // the armor's before-card-played trigger has nothing to void
+    s.respond("p2", "attack");
+    expect(s.hp("p2")).toBe(4); // portion answered: no damage
+    expect(
+      s.g.state.discard.some(
+        (c) => c.defId === "attack" && c.suit === "spade" && c.rank === 3,
+      ),
+    ).toBe(true);
+    // same game: a PROACTIVE black attack at the wearer is still voided
+    s.play("p1", "attack", "p2");
+    expect(s.hp("p2")).toBe(4);
+    expect(s.q().kind).toBe("play-phase-action"); // no dodge window opened
+  });
+
   it("black-guard lets red attacks through and ignores trick damage", () => {
     const s = scenario([
       { hand: ["attack:heart:4", "mass-attack-melee"] },
