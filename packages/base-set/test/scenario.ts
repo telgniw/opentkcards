@@ -1,0 +1,151 @@
+import {
+  Game,
+  type ContentModule,
+  type GameEvent,
+  type PlayerId,
+  type Question,
+  type Suit,
+} from "@opencards/engine";
+import { expect } from "vitest";
+import { baseSet } from "../src/index.js";
+
+export interface SeatSpec {
+  character?: string; // defaults to the skill-less sc-blank
+  role?: string;
+  hp?: number;
+  hand?: string[]; // "defId" or "defId:suit:rank" for suit-sensitive rigs
+  equipment?: string[];
+}
+
+interface CardSpec { defId: string; suit?: Suit; rank?: number }
+
+function parse(spec: string): CardSpec {
+  const [defId, suit, rank] = spec.split(":");
+  return { defId: defId!, suit: suit as Suit | undefined, rank: rank ? Number(rank) : undefined };
+}
+
+export class Scenario {
+  readonly g: Game;
+  readonly ids: PlayerId[];
+
+  constructor(seats: SeatSpec[], opts?: { seed?: number; phases?: "play-only" | "full" }) {
+    this.ids = seats.map((_, i) => `p${i + 1}`);
+    const scenarioModule: ContentModule = {
+      id: "scenario",
+      version: "0.0.0",
+      // the skill-less default character every unspecified seat uses
+      characters: [{ id: "sc-blank", maxHp: 4, skills: [] }],
+      modes: [
+        {
+          id: "sc-mode",
+          seats: { min: 2, max: 8 },
+          setup: (state) => {
+            for (let i = 0; i < seats.length; i++) {
+              const p = state.players[i]!;
+              const s = seats[i]!;
+              if (s.role) p.role = { id: s.role, revealed: s.role === "leader" };
+              const take = (spec: string) => {
+                const want = parse(spec);
+                const idx = state.draw.findIndex(
+                  (c) =>
+                    c.defId === want.defId &&
+                    (want.suit === undefined || c.suit === want.suit) &&
+                    (want.rank === undefined || c.rank === want.rank),
+                );
+                if (idx < 0) throw new Error(`scenario: no ${spec} left in draw pile`);
+                return state.draw.splice(idx, 1)[0]!;
+              };
+              for (const spec of s.hand ?? []) p.hand.push(take(spec));
+              for (const spec of s.equipment ?? []) p.equipment.push(take(spec));
+              if (s.hp !== undefined) p.hp = s.hp;
+            }
+          },
+          phases:
+            opts?.phases === "full"
+              ? [
+                  { id: "draw", run: (ctx, p) => ctx.draw(p, 2) },
+                  { id: "play", run: (ctx, p) => ctx.playLoop(p) },
+                  { id: "discard", run: (ctx, p) => ctx.enforceHandLimit(p, ctx.hpOf(p)) },
+                ]
+              : [{ id: "play", run: (ctx, p) => ctx.playLoop(p) }],
+          onDeath: (ctx) => {
+            const alive = ctx.state.players.filter((p) => p.alive);
+            return alive.length === 1 ? { winners: [alive[0]!.id] } : null;
+          },
+        },
+      ],
+    };
+    this.g = Game.create({
+      content: [baseSet, scenarioModule],
+      mode: "sc-mode",
+      players: seats.map((s, i) => ({
+        id: this.ids[i]!,
+        character: s.character ?? "sc-blank",
+      })),
+      seed: opts?.seed ?? 1,
+      startingHandSize: 0,
+    });
+  }
+
+  q(): Question {
+    const q = this.g.pending;
+    if (!q) throw new Error("no pending question");
+    return q;
+  }
+
+  private submit(player: PlayerId, optionId: string): void {
+    const r = this.g.submit({ player, questionId: this.q().id, optionId });
+    expect(r.ok, `submit ${optionId} for ${player}: ${JSON.stringify(r)}`).toBe(true);
+  }
+
+  // pick an option by predicate; fails loudly with the option list so
+  // scenario scripts stay debuggable
+  answer(player: PlayerId, pred: (o: Question["options"][number]) => boolean): void {
+    const q = this.q();
+    expect(q.to).toBe(player);
+    const opt = q.options.find(pred);
+    if (!opt)
+      throw new Error(
+        `no matching option for ${player}; had ${JSON.stringify(q.options.map((o) => o.id))}`,
+      );
+    this.submit(player, opt.id);
+  }
+
+  play(player: PlayerId, defId: string, target?: PlayerId): void {
+    this.answer(
+      player,
+      (o) =>
+        o.action.type === "play-card" &&
+        o.label === `card.${defId}` &&
+        (target === undefined || (o.action.targets.length === 1 && o.action.targets[0] === target)),
+    );
+  }
+
+  respond(player: PlayerId, defId: string): void {
+    this.answer(player, (o) => o.action.type === "respond-card" && o.label === `card.${defId}`);
+  }
+
+  pass(player: PlayerId): void {
+    this.answer(player, (o) => o.id === "pass");
+  }
+
+  choose(player: PlayerId, optionId: string): void {
+    this.answer(player, (o) => o.id === optionId);
+  }
+
+  hp(player: PlayerId): number {
+    return this.g.state.players.find((p) => p.id === player)!.hp;
+  }
+
+  hand(player: PlayerId): string[] {
+    return this.g.state.players.find((p) => p.id === player)!.hand.map((c) => c.defId);
+  }
+
+  events(): GameEvent[] {
+    return this.g.eventLog;
+  }
+}
+
+export function scenario(seats: SeatSpec[], opts?: ConstructorParameters<typeof Scenario>[1]): Scenario {
+  return new Scenario(seats, opts);
+}
