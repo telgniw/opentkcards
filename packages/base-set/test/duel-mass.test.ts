@@ -67,6 +67,31 @@ describe("mass attacks", () => {
     expect(s.hp("p3")).toBe(3);
   });
 
+  it("lethal mid-sweep portion resolves damage, rescue, and death before the next portion", () => {
+    const s = scenario([
+      { hand: ["mass-attack-melee"] },
+      { hp: 1 },
+      {},
+    ]);
+    s.play("p1", "mass-attack-melee");
+    // p2's portion: negate window all-passes; p2 has no attack and declines
+    s.pass("p1"); s.pass("p2"); s.pass("p3");
+    s.pass("p2");
+    // the damage must resolve NOW: p2 drops to 0 and the rescue window opens
+    // before p3's portion presents its negate window
+    expect(s.q().kind).toBe("rescue-window");
+    expect(s.q().to).toBe("p2");
+    // rescue fails: responders cycle in seat order from the dying player
+    s.pass("p2"); s.pass("p3"); s.pass("p1");
+    // p2 is dead before p3's portion proceeds
+    expect(s.g.state.players[1]!.alive).toBe(false);
+    // p3's portion runs normally; the negate window skips dead p2
+    s.pass("p1"); s.pass("p3");
+    s.pass("p3"); // declines the attack response
+    expect(s.hp("p3")).toBe(3);
+    expect(s.q().kind).toBe("play-phase-action");
+  });
+
   it("stack depth survives an 8-player sweep with negation activity", () => {
     // 8 seats; p1 plays mass-attack-melee; p3 and p6 each hold one
     // trick-negate and negate their own portion when it comes up; nobody

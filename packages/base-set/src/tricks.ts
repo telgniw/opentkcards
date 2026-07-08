@@ -85,8 +85,11 @@ function sweep(
         prompt: `q.respond-${respondWith}`,
         onPlayed: proceedRest,
         onAllDeclined: () => {
-          ctx.dealDamage(target, 1, { card });
+          // continuation first: the DamageFrame then lands on top (LIFO) and
+          // fully resolves (damage, rescue, death, verdict) before the next
+          // portion's windows are presented
           proceedRest();
+          ctx.dealDamage(target, 1, { card });
         },
       }),
     proceedRest,
@@ -96,6 +99,10 @@ function sweep(
 function othersInSeatOrder(ctx: EffectContext): PlayerId[] {
   const alive = ctx.alivePlayers();
   const i = alive.indexOf(ctx.self);
+  // self can be dead by resolve time (a before-card-played trigger can kill
+  // the caster); slicing on indexOf's -1 would duplicate entries, so fall
+  // back to raw seat order — self is already absent from the alive list
+  if (i < 0) return alive;
   return [...alive.slice(i + 1), ...alive.slice(0, i)];
 }
 
