@@ -20,8 +20,13 @@ export interface SeatSpec {
 interface CardSpec { defId: string; suit?: Suit; rank?: number }
 
 function parse(spec: string): CardSpec {
+  // empty segments coerce to undefined so "attack::3" means any-suit rank 3
   const [defId, suit, rank] = spec.split(":");
-  return { defId: defId!, suit: suit as Suit | undefined, rank: rank ? Number(rank) : undefined };
+  return {
+    defId: defId!,
+    suit: suit ? (suit as Suit) : undefined,
+    rank: rank ? Number(rank) : undefined,
+  };
 }
 
 export class Scenario {
@@ -106,7 +111,9 @@ export class Scenario {
     const opt = q.options.find(pred);
     if (!opt)
       throw new Error(
-        `no matching option for ${player}; had ${JSON.stringify(q.options.map((o) => o.id))}`,
+        `no matching option for ${player}; had ${JSON.stringify(
+          q.options.map((o) => ({ id: o.id, label: o.label })),
+        )}`,
       );
     this.submit(player, opt.id);
   }

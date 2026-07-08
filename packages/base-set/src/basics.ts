@@ -43,6 +43,9 @@ export const basics: CardDef[] = [
     copies: COPIES[CARD.heal]!,
     targets: { count: 0 },
     rescue: true,
+    // wounded gate applies to proactive play only: the rescue window filters
+    // by def.rescue and deliberately bypasses playableWhen, so a full-HP
+    // holder can still rescue a dying ally.
     playableWhen: (q, p) => q.hpOf(p) < q.maxHpOf(p),
     resolve: (ctx) => ctx.heal(ctx.self, 1),
   },
