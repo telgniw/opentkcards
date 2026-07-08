@@ -1,5 +1,5 @@
 import type { SkillDef, TriggerContext } from "@opencards/engine";
-import { SKILL } from "./ids.js";
+import { CARD, SKILL, TRICK_IDS } from "./ids.js";
 
 export const skills: SkillDef[] = [
   {
@@ -122,6 +122,50 @@ export const skills: SkillDef[] = [
       if (!ctx.alivePlayers().includes(receiver)) return; // dead receiver draws nothing (classic ruling; prevents the corpse-hand card strand)
       const lost = ctx.maxHpOf(receiver) - ctx.hpOf(receiver);
       if (lost > 0) ctx.draw(receiver, lost);
+    },
+  },
+  // marker skills: no trigger, no modifier — content code checks them by id
+  { id: SKILL.unlimitedAttack },
+  { id: SKILL.doubleResponse },
+  { id: SKILL.unlimitedTrickRange },
+  // pure stat modifier
+  { id: SKILL.distanceMinusOne, modifiers: { distanceToOthers: -1 } },
+  {
+    // heal 1 after dealing damage to a target within distance 1 (forced)
+    id: SKILL.healOnDamageDealt,
+    at: "after-damage-applied",
+    forced: true,
+    when: (ctx) =>
+      ctx.damage?.source === ctx.owner &&
+      ctx.damage.applied &&
+      ctx.damage.target !== ctx.owner &&
+      ctx.distance(ctx.owner, ctx.damage.target) <= 1 &&
+      ctx.hpOf(ctx.owner) < ctx.maxHpOf(ctx.owner),
+    effect: (ctx) => ctx.heal(ctx.owner, 1),
+  },
+  {
+    // draw 1 when using a trick, before it resolves (optional). The classic
+    // condition is non-delayed tricks; this set has none — recorded so the
+    // delayed-trick milestone keeps the gate.
+    id: SKILL.drawOnTrick,
+    at: "before-card-played",
+    forced: false,
+    when: (ctx) =>
+      ctx.playedCard?.player === ctx.owner && TRICK_IDS.has(ctx.playedCard.card.defId),
+    effect: (ctx) => ctx.draw(ctx.owner, 1),
+  },
+  {
+    // may skip the discard phase if no attack was used or played during the
+    // owner's own play phase (uses AND reactive plays both count)
+    id: SKILL.skipDiscard,
+    at: "on-phase-start",
+    forced: false,
+    when: (ctx) =>
+      ctx.phase?.id === "discard" &&
+      ctx.phase.player === ctx.owner &&
+      ctx.playsThisPlayPhase(ctx.owner, CARD.attack) === 0,
+    effect: (ctx) => {
+      ctx.phase!.skipped = true;
     },
   },
 ];

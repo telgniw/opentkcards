@@ -1,0 +1,228 @@
+import { describe, expect, it } from "vitest";
+import { scenario } from "./scenario.js";
+import { CHARACTER } from "../src/ids.js";
+
+describe("unlimited-attack (berserker)", () => {
+  it("plays three attacks in one play phase", () => {
+    const s = scenario([
+      { character: CHARACTER.berserker, hand: ["attack", "attack", "attack"] },
+      {},
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    expect(s.hp("p2")).toBe(1);
+    expect(s.g.state.turn!.playPhaseUses["attack"]).toBe(3);
+  });
+});
+
+describe("heal-on-damage-dealt (reaver)", () => {
+  it("wounded reaver heals 1 after landing damage on an adjacent target", () => {
+    const s = scenario([
+      { character: CHARACTER.reaver, hand: ["attack"], hp: 2 },
+      {},
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // decline dodge -> 1 damage lands
+    expect(s.hp("p1")).toBe(3); // healed 1 after dealing damage
+  });
+
+  it("does not fire at full hp", () => {
+    const s = scenario([
+      { character: CHARACTER.reaver, hand: ["attack"], hp: 4 },
+      {},
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    expect(s.hp("p1")).toBe(4); // already full: no heal offered or applied
+  });
+
+  it("does not fire when the reaver takes damage instead of dealing it", () => {
+    const s = scenario([
+      { hand: ["attack"] },
+      { character: CHARACTER.reaver, hp: 2 },
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // decline dodge -> reaver takes 1 damage
+    expect(s.hp("p2")).toBe(1); // took the hit, no self-heal (not the source)
+  });
+});
+
+describe("draw-on-trick and unlimited-trick-range (artificer)", () => {
+  it("offers the draw before the trick resolves; theft then succeeds at ring-distance 2", () => {
+    const s = scenario([
+      { character: CHARACTER.artificer, hand: ["card-theft"] },
+      {},
+      { hand: ["dodge"] },
+      {},
+    ]);
+    // 4 seats: p3 sits at ring distance 2 from p1; unlimited-trick-range lifts
+    // card-theft's normal range-1 filter
+    s.play("p1", "card-theft", "p3");
+    expect(s.q().kind).toBe("skill-offer");
+    expect(s.q().to).toBe("p1");
+    s.choose("p1", "yes");
+    expect(s.hand("p1")).toHaveLength(1); // the draw already happened
+    // the draw landed BEFORE the trick resolves: next up is the negation
+    // guard window, not the theft's own zone-pick question
+    expect(s.q().kind).toBe("response-window");
+    s.pass("p1"); s.pass("p2"); s.pass("p3"); s.pass("p4");
+    s.choose("p1", "hand");
+    expect(s.hand("p1")).toHaveLength(2); // drawn card + stolen dodge
+    expect(s.hand("p3")).toHaveLength(0);
+  });
+
+  it("the draw survives the trick being negated", () => {
+    const s = scenario([
+      { character: CHARACTER.artificer, hand: ["card-theft"] },
+      { hand: ["trick-negate"] },
+      { hand: ["dodge"] },
+      {},
+    ]);
+    s.play("p1", "card-theft", "p3");
+    s.choose("p1", "yes"); // draw-on-trick offer
+    expect(s.hand("p1")).toHaveLength(1);
+    s.pass("p1");
+    s.respond("p2", "trick-negate"); // negates the theft
+    // guard window over the negation itself: nobody contests it
+    s.pass("p1"); s.pass("p2"); s.pass("p3"); s.pass("p4");
+    expect(s.hand("p1")).toHaveLength(1); // draw stands; theft never happened
+    expect(s.hand("p3")).toHaveLength(1); // dodge untouched
+  });
+});
+
+describe("double-response (warlord)", () => {
+  it("as duel TARGET: warlord needs only 1 attack per round, the opponent needs 2", () => {
+    const s = scenario([
+      { hand: ["duel", "attack:spade:3", "attack:club:3"] },
+      { character: CHARACTER.warlord, hand: ["attack:spade:4"] },
+    ]);
+    s.play("p1", "duel", "p2");
+    s.pass("p1"); s.pass("p2"); // no negation
+    // round 1: p2 (warlord, target) answers; count is governed by p1's
+    // (non-warlord) skill -> 1 is enough
+    s.respond("p2", "attack");
+    // round 2: flips to p1; count is now governed by p2's (warlord) skill -> 2
+    s.respond("p1", "attack"); // 1 of 2 collected, re-asked
+    s.respond("p1", "attack"); // 2 of 2: demand met
+    // round 3: flips back to p2; count governed by p1 again -> 1, but p2 is
+    // out of attacks
+    s.pass("p2");
+    expect(s.hp("p2")).toBe(3); // warlord maxHp 4, took the final round's hit
+    expect(s.hp("p1")).toBe(4);
+    expect(s.g.state.discard.filter((c) => c.defId === "attack")).toHaveLength(3);
+  });
+
+  it("as duel INITIATOR: the target needs 2 attacks per round", () => {
+    const s = scenario([
+      { character: CHARACTER.warlord, hand: ["duel"] },
+      { hand: ["attack:spade:3", "attack:club:3"] },
+    ]);
+    s.play("p1", "duel", "p2");
+    s.pass("p1"); s.pass("p2"); // no negation
+    // round 1: p2 answers; count governed by p1's (warlord) skill -> 2
+    s.respond("p2", "attack"); // 1 of 2 collected, re-asked
+    s.respond("p2", "attack"); // 2 of 2: demand met
+    // round 2: flips to p1 (warlord); count governed by p2's skill -> 1, but
+    // p1 has no attack left (only played duel)
+    s.pass("p1");
+    expect(s.hp("p1")).toBe(3); // warlord took the hit this round
+    expect(s.hp("p2")).toBe(4); // met the 2-attack demand, unhurt
+    expect(s.g.state.discard.filter((c) => c.defId === "attack")).toHaveLength(2);
+  });
+
+  it("warlord's own attack demands two dodges: one dodge wasted means the hit lands", () => {
+    const s = scenario([
+      { character: CHARACTER.warlord, hand: ["attack:spade:3"] },
+      { hand: ["dodge:heart:2"] },
+    ]);
+    s.play("p1", "attack", "p2");
+    s.respond("p2", "dodge"); // 1 of 2 collected
+    s.pass("p2"); // out of dodges: the collected one is wasted, hit lands
+    expect(s.hp("p2")).toBe(3);
+  });
+
+  it("answering a mass-attack-melee portion needs only 1 attack (sweeps ignore double-response)", () => {
+    const s = scenario([
+      { hand: ["mass-attack-melee"] },
+      { character: CHARACTER.warlord, hand: ["attack:spade:3"] },
+    ]);
+    s.play("p1", "mass-attack-melee");
+    s.pass("p1"); s.pass("p2"); // negation guard for p2's portion
+    s.respond("p2", "attack"); // a single attack answers the whole portion
+    expect(s.hp("p2")).toBe(4); // unhurt: sweep windows default to count 1
+    expect(s.g.state.discard.filter((c) => c.defId === "attack")).toHaveLength(1);
+  });
+});
+
+describe("skip-discard (abstainer)", () => {
+  it("no attack used: the offer arrives at discard-phase start and accepting skips it", () => {
+    const s = scenario(
+      [{ character: CHARACTER.abstainer, hp: 1 }, {}],
+      { phases: "full" },
+    );
+    // draw phase: 2 cards, no question. play phase: pass immediately.
+    s.pass("p1");
+    expect(s.q().kind).toBe("skill-offer");
+    expect(s.q().to).toBe("p1");
+    expect(s.q().options.map((o) => o.id).sort()).toEqual(["no", "yes"]);
+    s.choose("p1", "yes");
+    // hand (2 drawn cards) exceeds hp (1); without the skip this would have
+    // opened a discard-to-limit question. Instead the turn moves straight on.
+    expect(s.q().kind).toBe("play-phase-action");
+    expect(s.q().to).toBe("p2");
+  });
+
+  it("using an attack forfeits the offer", () => {
+    const s = scenario(
+      [
+        { character: CHARACTER.abstainer, hand: ["attack"], hp: 1 },
+        {},
+      ],
+      { phases: "full" },
+    );
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // decline dodge
+    s.pass("p1"); // end play phase
+    // no skill-offer: straight to the discard-to-limit body (hand > hp 1)
+    expect(s.q().kind).toBe("discard-to-limit");
+    expect(s.q().to).toBe("p1");
+  });
+
+  it("a reactive play (answering a duel round with an attack) also forfeits the offer", () => {
+    const s = scenario(
+      [
+        { character: CHARACTER.abstainer, hand: ["duel", "attack:spade:3"], hp: 1 },
+        { hand: ["attack:club:3"] },
+      ],
+      { phases: "full" },
+    );
+    // abstainer never proactively plays "attack"; it only initiates a duel
+    s.play("p1", "duel", "p2");
+    s.pass("p1"); s.pass("p2"); // no negation
+    s.respond("p2", "attack"); // target answers first
+    s.respond("p1", "attack"); // abstainer's REACTIVE attack play
+    s.pass("p2"); // out of attacks: p2 takes the final round's hit
+    s.pass("p1"); // end play phase
+    // the reactive play counts toward plays-this-play-phase: no skip offer
+    expect(s.q().kind).toBe("discard-to-limit");
+    expect(s.q().to).toBe("p1");
+  });
+});
+
+describe("distance-minus-one (horseman)", () => {
+  it("a plain attack reaches a ring-distance-2 target", () => {
+    const s = scenario([
+      { character: CHARACTER.horseman, hand: ["attack"] },
+      {},
+      {},
+      {},
+    ]);
+    s.play("p1", "attack", "p3"); // ring distance 2, reduced to 1
+    s.pass("p3");
+    expect(s.hp("p3")).toBe(3);
+  });
+});

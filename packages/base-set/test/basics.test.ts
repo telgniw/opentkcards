@@ -3,6 +3,12 @@ import { scenario } from "./scenario.js";
 import { COPIES } from "../src/deck.js";
 import { baseSet } from "../src/index.js";
 
+describe("roster", () => {
+  it("is complete at 10 characters", () => {
+    expect(baseSet.characters).toHaveLength(10);
+  });
+});
+
 describe("deck bijection", () => {
   it("52 copies, every suit/rank pair exactly once, counts match the approved table", () => {
     const all = Object.values(COPIES).flat();

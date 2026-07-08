@@ -54,3 +54,17 @@ export const ROLE = {
 export const MODE = {
   hiddenRoles: "hidden-roles",
 } as const;
+
+// Every card def whose type is "trick" (tricks.ts). Content code (e.g.
+// draw-on-trick) needs to identify tricks by id without importing tricks.ts,
+// which would create a cycle (tricks.ts already imports SKILL for its own
+// range/response checks).
+export const TRICK_IDS: ReadonlySet<string> = new Set([
+  CARD.trickNegate,
+  CARD.drawTwo,
+  CARD.forcedDiscard,
+  CARD.cardTheft,
+  CARD.duel,
+  CARD.massAttackMelee,
+  CARD.massAttackRanged,
+]);
