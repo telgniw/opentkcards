@@ -9,6 +9,7 @@ import {
 } from "@opencards/engine";
 import { expect } from "vitest";
 import { baseSet } from "../src/index.js";
+import { hiddenRolesOnDeath } from "../src/mode.js";
 
 export interface SeatSpec {
   character?: string; // defaults to the skill-less sc-blank
@@ -36,7 +37,18 @@ export class Scenario {
 
   constructor(
     seats: SeatSpec[],
-    opts?: { seed?: number; phases?: "play-only" | "full"; extraCards?: CardDef[] },
+    opts?: {
+      seed?: number;
+      phases?: "play-only" | "full";
+      extraCards?: CardDef[];
+      // "hidden-roles" delegates the scenario mode's onDeath to the real
+      // hiddenRolesOnDeath, so rigged states exercise the actual base-set
+      // reward/penalty/verdict logic instead of last-man-standing. Every
+      // seat's role must be rigged (SeatSpec.role) when this is set —
+      // hiddenRolesOnDeath looks up `p.role!.id` for every player and
+      // throws on a missing role.
+      deathRules?: "hidden-roles";
+    },
   ) {
     this.ids = seats.map((_, i) => `p${i + 1}`);
     const scenarioModule: ContentModule = {
@@ -80,10 +92,13 @@ export class Scenario {
                   { id: "discard", run: (ctx, p) => ctx.enforceHandLimit(p, ctx.hpOf(p)) },
                 ]
               : [{ id: "play", run: (ctx, p) => ctx.playLoop(p) }],
-          onDeath: (ctx) => {
-            const alive = ctx.state.players.filter((p) => p.alive);
-            return alive.length === 1 ? { winners: [alive[0]!.id] } : null;
-          },
+          onDeath:
+            opts?.deathRules === "hidden-roles"
+              ? hiddenRolesOnDeath
+              : (ctx) => {
+                  const alive = ctx.state.players.filter((p) => p.alive);
+                  return alive.length === 1 ? { winners: [alive[0]!.id] } : null;
+                },
         },
       ],
     };

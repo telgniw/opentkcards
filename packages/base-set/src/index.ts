@@ -4,8 +4,10 @@ import { tricks } from "./tricks.js";
 import { equipment, blackGuardSkill } from "./equipment.js";
 import { characters } from "./characters.js";
 import { skills } from "./skills.js";
+import { makeHiddenRolesMode } from "./mode.js";
 
 export * from "./ids.js";
+export { makeHiddenRolesMode, DEFAULT_ROLE_TABLE } from "./mode.js";
 
 export const baseSet: ContentModule = {
   id: "base-set",
@@ -13,5 +15,5 @@ export const baseSet: ContentModule = {
   cards: [...basics, ...tricks, ...equipment],
   skills: [blackGuardSkill, ...skills],
   characters,
-  modes: [],
+  modes: [makeHiddenRolesMode()],
 };
