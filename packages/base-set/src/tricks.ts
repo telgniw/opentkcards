@@ -1,7 +1,7 @@
 import type { CardDef, CardInstance, EffectContext, PlayerId } from "@opencards/engine";
 import { CARD, SKILL } from "./ids.js";
 import { COPIES } from "./deck.js";
-import { queryHasSkill } from "./characters.js";
+import { ctxHasSkill, queryHasSkill } from "./characters.js";
 
 // Negation guard: each played trick-negate swaps resolve/negated and opens a
 // window over the negation itself. Odd count voids, even restores. Stack
@@ -44,6 +44,59 @@ function pickTargetCard(
     const card = ctx.equipmentOf(target).find((c) => c.instanceId === instanceId);
     if (card) cb(card, { zone: "equipment", owner: target });
   });
+}
+
+// Alternating attack exchange. current must play (double demand when the
+// OPPONENT holds double-response); on failure current takes 1 from other.
+function duelRound(
+  ctx: EffectContext,
+  duelCard: CardInstance,
+  current: PlayerId,
+  other: PlayerId,
+): void {
+  ctx.openResponseWindow({
+    responders: [current],
+    accept: (c) => c.defId === CARD.attack,
+    count: ctxHasSkill(ctx, other, SKILL.doubleResponse) ? 2 : 1,
+    prompt: "q.duel-attack",
+    onPlayed: () => duelRound(ctx, duelCard, other, current),
+    onAllDeclined: () => ctx.dealDamage(current, 1, { source: other, card: duelCard }),
+  });
+}
+
+// Seat-ordered sweep with a per-target negation window (classic: a negate
+// voids only the current target's portion; the sweep continues).
+function sweep(
+  ctx: EffectContext,
+  card: CardInstance,
+  queue: PlayerId[],
+  respondWith: string,
+): void {
+  const target = queue[0];
+  if (target === undefined) return;
+  const rest = queue.slice(1);
+  const proceedRest = () => sweep(ctx, card, rest, respondWith);
+  contested(
+    ctx,
+    () =>
+      ctx.openResponseWindow({
+        responders: [target],
+        accept: (c) => c.defId === respondWith,
+        prompt: `q.respond-${respondWith}`,
+        onPlayed: proceedRest,
+        onAllDeclined: () => {
+          ctx.dealDamage(target, 1, { card });
+          proceedRest();
+        },
+      }),
+    proceedRest,
+  );
+}
+
+function othersInSeatOrder(ctx: EffectContext): PlayerId[] {
+  const alive = ctx.alivePlayers();
+  const i = alive.indexOf(ctx.self);
+  return [...alive.slice(i + 1), ...alive.slice(0, i)];
 }
 
 export const tricks: CardDef[] = [
@@ -90,5 +143,27 @@ export const tricks: CardDef[] = [
           ctx.moveCards([card.instanceId], from, { zone: "hand", owner: ctx.self }, "theft"),
         ),
       ),
+  },
+  {
+    id: CARD.duel,
+    type: "trick",
+    copies: COPIES[CARD.duel]!,
+    targets: { count: 1 },
+    resolve: (ctx, targets, card) =>
+      negatable(ctx, () => duelRound(ctx, card, targets[0]!, ctx.self)),
+  },
+  {
+    id: CARD.massAttackMelee,
+    type: "trick",
+    copies: COPIES[CARD.massAttackMelee]!,
+    targets: { count: 0 },
+    resolve: (ctx, _t, card) => sweep(ctx, card, othersInSeatOrder(ctx), CARD.attack),
+  },
+  {
+    id: CARD.massAttackRanged,
+    type: "trick",
+    copies: COPIES[CARD.massAttackRanged]!,
+    targets: { count: 0 },
+    resolve: (ctx, _t, card) => sweep(ctx, card, othersInSeatOrder(ctx), CARD.dodge),
   },
 ];
