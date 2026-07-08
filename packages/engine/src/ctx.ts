@@ -14,6 +14,7 @@ export interface EffectContext {
   readonly self: PlayerId;
   alivePlayers(): PlayerId[];
   handOf(player: PlayerId): readonly CardInstance[];
+  equipmentOf(player: PlayerId): readonly CardInstance[];
   hpOf(player: PlayerId): number;
   distance(from: PlayerId, to: PlayerId): number;
   draw(player: PlayerId, n: number): void;
@@ -131,6 +132,7 @@ export function makeEffectContext(
     alivePlayers: () =>
       g.state.players.filter((p) => p.alive).map((p) => p.id),
     handOf: (id) => player(g.state, id).hand,
+    equipmentOf: (id) => player(g.state, id).equipment,
     hpOf: readers.hpOf,
     distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
     draw: (id, n) => drawCards(g, id, n),
