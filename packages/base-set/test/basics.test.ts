@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { scenario } from "./scenario.js";
 import { COPIES } from "../src/deck.js";
-import { baseSet } from "../src/index.js";
+import { baseSet, TRICK_IDS } from "../src/index.js";
 
 describe("roster", () => {
   it("is complete at 10 characters", () => {
     expect(baseSet.characters).toHaveLength(10);
+  });
+});
+
+describe("trick-id table", () => {
+  it("TRICK_IDS matches every type-trick card def: no silent drift", () => {
+    // a future trick added without a TRICK_IDS entry would silently escape
+    // draw-on-trick; pin set equality so it fails here instead
+    const trickDefs = baseSet.cards!.filter((c) => c.type === "trick").map((c) => c.id);
+    expect(new Set(trickDefs)).toEqual(TRICK_IDS);
   });
 });
 

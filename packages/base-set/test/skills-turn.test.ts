@@ -49,6 +49,45 @@ describe("heal-on-damage-dealt (reaver)", () => {
     s.pass("p2"); // decline dodge -> reaver takes 1 damage
     expect(s.hp("p2")).toBe(1); // took the hit, no self-heal (not the source)
   });
+
+  it("heals on a killing blow: after-damage fires past the death seam", () => {
+    // 3 seats so the kill does not end the game (a game-ending blow clears
+    // the stack and suppresses after-damage by accepted pump policy)
+    const s = scenario([
+      { character: CHARACTER.reaver, hand: ["attack"], hp: 2 },
+      { hp: 1 },
+      {},
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // decline dodge -> lethal
+    // rescue cycles from the dying player in seat order; all pass -> death
+    expect(s.q().kind).toBe("rescue-window");
+    s.pass("p2"); s.pass("p3"); s.pass("p1");
+    expect(s.g.state.players[1]!.alive).toBe(false);
+    expect(s.hp("p1")).toBe(3); // classic ruling: the kill still heals 1
+  });
+
+  it("sweep: heals once per landed portion, source defaulting to the caster; capped at maxHp", () => {
+    // 3-seat ring: both targets are adjacent to the reaver
+    const s = scenario([
+      { character: CHARACTER.reaver, hand: ["mass-attack-melee"], hp: 2 },
+      {},
+      {},
+    ]);
+    s.play("p1", "mass-attack-melee");
+    // p2's portion: negate window all-passes; p2 declines the attack window;
+    // the portion's damage fully resolves (heal included, forced: no
+    // question) before p3's portion opens its negate window
+    s.pass("p1"); s.pass("p2"); s.pass("p3");
+    s.pass("p2");
+    expect(s.hp("p1")).toBe(3); // first landed portion healed 1
+    // p3's portion, same shape
+    s.pass("p1"); s.pass("p2"); s.pass("p3");
+    s.pass("p3");
+    expect(s.hp("p1")).toBe(4); // 2 -> 4, exactly maxHp: no over-heal
+    expect(s.hp("p2")).toBe(3);
+    expect(s.hp("p3")).toBe(3);
+  });
 });
 
 describe("draw-on-trick and unlimited-trick-range (artificer)", () => {
