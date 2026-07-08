@@ -30,6 +30,41 @@ describe("trick-negate chains", () => {
     s.pass("p2");
     expect(s.hand("p1")).toHaveLength(0);
   });
+
+  it("all three negate copies chain out: odd count voids the trick", () => {
+    const s = scenario([
+      { hand: ["draw-two", "trick-negate"] },
+      { hand: ["trick-negate", "trick-negate"] },
+    ]);
+    s.play("p1", "draw-two");
+    // window 1 guards draw-two: p1 declines, p2 plays negate 1
+    s.pass("p1");
+    s.respond("p2", "trick-negate");
+    // window 2 guards negate 1: p1 (asked first) plays negate 2
+    s.respond("p1", "trick-negate");
+    // window 3 guards negate 2: p1 is out of negates, p2 plays negate 3
+    s.pass("p1");
+    s.respond("p2", "trick-negate");
+    // window 4 guards negate 3: everyone is exhausted -> negate 3 stands ->
+    // negate 2 void -> negate 1 stands -> draw-two void
+    s.pass("p1");
+    s.pass("p2");
+    expect(s.hand("p1")).toHaveLength(0); // no draw happened
+    expect(
+      s.g.state.discard.filter((c) => c.defId === "trick-negate"),
+    ).toHaveLength(3);
+  });
+
+  it("a player can negate their own trick", () => {
+    const s = scenario([{ hand: ["draw-two", "trick-negate"] }, {}]);
+    s.play("p1", "draw-two");
+    // window 1 asks p1 first: p1 negates their own draw-two
+    s.respond("p1", "trick-negate");
+    // window 2 guards the negate: nobody contests it
+    s.pass("p1");
+    s.pass("p2");
+    expect(s.hand("p1")).toHaveLength(0); // the draw never happened
+  });
 });
 
 describe("forced-discard and card-theft", () => {
@@ -67,6 +102,31 @@ describe("forced-discard and card-theft", () => {
     s.choose("p1", "hand");
     expect(s.hand("p1")).toContain("dodge");
     expect(s.hand("p2")).toHaveLength(0);
+  });
+
+  it("card-theft of an equipped card lands in the thief's hand, not discard", () => {
+    // same rig note as above: any deck card can occupy the equipment zone
+    const s = scenario([
+      { hand: ["card-theft"] },
+      { equipment: ["heal"] },
+    ]);
+    s.play("p1", "card-theft", "p2");
+    s.pass("p1"); s.pass("p2");
+    const equipOpt = s.q().options.find((o) => o.id.startsWith("equip:"))!;
+    expect(equipOpt).toBeDefined();
+    s.choose("p1", equipOpt.id);
+    expect(s.hand("p1")).toContain("heal");
+    expect(s.g.state.players[1]!.equipment).toHaveLength(0);
+    expect(s.g.state.discard.some((c) => c.defId === "heal")).toBe(false);
+  });
+
+  it("forced-discard of the hand zone blind-discards a hand card", () => {
+    const s = scenario([{ hand: ["forced-discard"] }, { hand: ["dodge"] }]);
+    s.play("p1", "forced-discard", "p2");
+    s.pass("p1"); s.pass("p2");
+    s.choose("p1", "hand");
+    expect(s.hand("p2")).toHaveLength(0);
+    expect(s.g.state.discard.some((c) => c.defId === "dodge")).toBe(true);
   });
 
   it("a target with nothing to take is a clean no-op", () => {
