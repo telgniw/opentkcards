@@ -128,6 +128,29 @@ export class Scenario {
     );
   }
 
+  // play by exact defId:suit:rank in the player's hand, matching the option
+  // whose action.card is that instance — for scripts that must pick a
+  // specific instance among same-defId cards (e.g. red vs. black attacks)
+  playCard(player: PlayerId, spec: string, target?: PlayerId): void {
+    const want = parse(spec);
+    const inst = this.g.state.players
+      .find((p) => p.id === player)!
+      .hand.find(
+        (c) =>
+          c.defId === want.defId &&
+          (want.suit === undefined || c.suit === want.suit) &&
+          (want.rank === undefined || c.rank === want.rank),
+      );
+    if (!inst) throw new Error(`playCard: ${spec} not in ${player}'s hand`);
+    this.answer(
+      player,
+      (o) =>
+        o.action.type === "play-card" &&
+        o.action.card === inst.instanceId &&
+        (target === undefined || (o.action.targets.length === 1 && o.action.targets[0] === target)),
+    );
+  }
+
   respond(player: PlayerId, defId: string): void {
     this.answer(player, (o) => o.action.type === "respond-card" && o.label === `card.${defId}`);
   }

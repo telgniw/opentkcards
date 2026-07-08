@@ -69,9 +69,9 @@ describe("trick-negate chains", () => {
 
 describe("forced-discard and card-theft", () => {
   it("chooser picks a zone: hand is blind-random, equipment is exact", () => {
-    // rig note: equipment card defs land in a later task, so the zone is
-    // rigged with an existing deck card (heal); the zone-pick logic under
-    // test only reads the equipment array, never the def type
+    // rig note: real equipment defs exist (see equipment.test.ts), but this
+    // rig uses heal as a stand-in since the zone-pick logic under test only
+    // reads the equipment array, never the def type
     const s = scenario([
       { hand: ["forced-discard"] },
       { hand: ["dodge"], equipment: ["heal"] },
@@ -106,6 +106,7 @@ describe("forced-discard and card-theft", () => {
 
   it("card-theft of an equipped card lands in the thief's hand, not discard", () => {
     // same rig note as above: any deck card can occupy the equipment zone
+    // (the harness does not enforce slot rules on rigged setup)
     const s = scenario([
       { hand: ["card-theft"] },
       { equipment: ["heal"] },
