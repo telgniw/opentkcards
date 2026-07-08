@@ -15,6 +15,9 @@ export interface BatchOptions {
 export interface BatchReport {
   completed: number;
   failures: { seed: number; error: string; artifact?: unknown }[];
+  // winsByFaction buckets assume the hidden-roles role vocabulary ("leader"
+  // covers the leader+guardian team); winner sets outside that vocabulary
+  // are keyed by their actual sorted role set, never folded into a faction
   stats: { avgTurns: number; winsByFaction: Record<string, number> };
 }
 
@@ -56,8 +59,9 @@ export async function runBatch(o: BatchOptions): Promise<BatchReport> {
     const seed = o.baseSeed + i;
     const count = o.playerCounts[i % o.playerCounts.length]!;
     // arbitrary affine offset: derives a sampling seed from the game seed
-    // that isn't the game seed itself, so character order and gameplay
-    // randomness (both seeded from `seed`) don't correlate game-to-game
+    // that isn't the game seed itself. Per-seat character assignment does
+    // not correlate with the engine rng or from game to game; adjacent
+    // games' roster SETS still overlap a bit more than independent draws
     const chars = sampleCharacters(o.characters, count, seed * 7 + 13);
     const config: GameConfig = {
       content: o.content,
@@ -82,11 +86,17 @@ export async function runBatch(o: BatchOptions): Promise<BatchReport> {
       const winnerRoles = new Set(
         result.winners.map((w) => result.roles[w] ?? "none"),
       );
+      // hidden-roles faction ladder; a winner set with none of that
+      // vocabulary (another mode's roles, or an empty winner list -> "none")
+      // is keyed by its actual sorted role set so it stays visible in the
+      // report instead of silently inflating "leader"
       const faction = winnerRoles.has("rebel")
         ? "rebel"
         : winnerRoles.has("traitor")
           ? "traitor"
-          : "leader";
+          : winnerRoles.has("leader") || winnerRoles.has("guardian")
+            ? "leader"
+            : [...winnerRoles].sort().join("+") || "none";
       report.stats.winsByFaction[faction] =
         (report.stats.winsByFaction[faction] ?? 0) + 1;
     } catch (err) {
