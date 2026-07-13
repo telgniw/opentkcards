@@ -6,3 +6,4 @@ export { SocketAgent } from "./socket-agent.js";
 export { PassPreferringAgent } from "./fallback-agent.js";
 export { writeReplay, type StoredReplay } from "./replay-store.js";
 export { Room, type RoomOptions } from "./room.js";
+export { createGameServer, type ServerOptions, type RunningServer } from "./server.js";
