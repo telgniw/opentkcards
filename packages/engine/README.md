@@ -113,7 +113,9 @@ Four shapes define a content module, mirroring `src/content.ts`:
 - CardDef: id, type (basic, trick, or equipment), copies (suit/rank
   pairs), targets (a TargetSpec count and optional filter),
   playableWhen (optional legality check), resolve (the effect).
-- SkillDef: id, at (a TimingPoint), forced, when (a guard), effect.
+- SkillDef: id, triggers (a list of TriggerBinding — at a TimingPoint,
+  forced, when a guard, effect — at most one binding per timing point),
+  modifiers.
 - CharacterDef: id, maxHp, skills (a list of skill ids).
 - ModeDef: id, seats (min/max), phases (a PhaseDef list), setup (runs
   once before the event log starts), onDeath (decides winners).

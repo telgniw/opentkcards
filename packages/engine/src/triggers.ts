@@ -10,6 +10,7 @@ export type TimingPoint =
 
 import type { Game } from "./game.js";
 import type { TriggerContext } from "./ctx.js";
+import type { TriggerBinding } from "./content.js";
 import { Frame } from "./frames.js";
 import type { ChosenAction } from "./questions.js";
 import type { PlayerId } from "./events.js";
@@ -24,6 +25,7 @@ export type TriggerData = Partial<
 interface EligibleSkill {
   owner: PlayerId;
   skillId: string;
+  binding: TriggerBinding;
   // set when this skill is granted by an equipped card rather than the
   // character sheet; carries the granting card's instanceId so the queue can
   // re-check the card is still equipped before firing
@@ -56,18 +58,22 @@ export function fireTriggers(
     const dyingSelf = at === "on-death" && data.dying?.player === p.id;
     if (!p.alive && !dyingSelf) continue;
     for (const skillId of g.registry.character(p.character.id).skills) {
-      const skill = g.registry.skill(skillId);
-      if (skill.at !== at) continue;
-      eligible.push({ owner: p.id, skillId });
+      const binding = g.registry
+        .skill(skillId)
+        .triggers?.find((b) => b.at === at);
+      if (!binding) continue;
+      eligible.push({ owner: p.id, skillId, binding });
     }
     // a granted skill stacks with a sheet copy of the same skill: both queue
     // (sheet first, then equipment-zone order) — intended and deterministic
     for (const c of p.equipment) {
       const granted = g.registry.card(c.defId).grantsSkill;
       if (!granted) continue;
-      const skill = g.registry.skill(granted);
-      if (skill.at !== at) continue;
-      eligible.push({ owner: p.id, skillId: granted, viaEquip: c.instanceId });
+      const binding = g.registry
+        .skill(granted)
+        .triggers?.find((b) => b.at === at);
+      if (!binding) continue;
+      eligible.push({ owner: p.id, skillId: granted, binding, viaEquip: c.instanceId });
     }
   }
   if (eligible.length > 0)
@@ -80,11 +86,14 @@ export function fireTriggers(
 // instanceId is part of the key; within one dedupe scope each instance still
 // fires at most once. Recorded the moment the item becomes eligible (forced
 // effect about to run, or the offer question about to be asked — offer time,
-// not answer time, so a re-fire cannot double-OFFER either).
+// not answer time, so a re-fire cannot double-OFFER either). The binding's
+// timing point is part of the key too — a skill id can now legitimately fire
+// at more than one seam (multi-trigger SkillDef), so the binding is the
+// dedupe unit, not the bare skill id (behavior-neutral today: the dedupe set
+// is only ever passed to before-stage fires, see damage.ts).
 function skillKey(item: EligibleSkill): string {
-  return item.viaEquip === undefined
-    ? `${item.owner}:${item.skillId}`
-    : `${item.owner}:${item.skillId}:eq${item.viaEquip}`;
+  const base = `${item.owner}:${item.skillId}@${item.binding.at}`;
+  return item.viaEquip === undefined ? base : `${base}:eq${item.viaEquip}`;
 }
 
 class TriggerQueueFrame extends Frame {
@@ -125,12 +134,7 @@ class TriggerQueueFrame extends Frame {
       // forward-compatible defense should future seams mutate mid-question
       if (answer.value === "yes" && !this.grantGone(g, item))
         guardContent(item.skillId, "skill-effect", () =>
-          // non-null: this skill was only offered because it was queued in
-          // fireTriggers, which filters to skill.at === at; validate()
-          // guarantees at-bearing skills define effect/when/forced.
-          g.registry
-            .skill(item.skillId)
-            .effect!(this.ctxFor(g, item.owner, item.skillId)),
+          item.binding.effect(this.ctxFor(g, item.owner, item.skillId)),
         );
       return; // effect may have pushed frames; run them, then continue queue
     }
@@ -152,19 +156,15 @@ class TriggerQueueFrame extends Frame {
         this.idx++;
         continue;
       }
-      const skill = g.registry.skill(item.skillId);
       const ctx = this.ctxFor(g, item.owner, item.skillId);
-      // non-null: this queue is built in fireTriggers from skills whose
-      // .at === at; validate() guarantees at-bearing skills define
-      // when/effect/forced, so these are never undefined here.
-      if (!guardContent(item.skillId, "skill-when", () => skill.when!(ctx))) {
+      if (!guardContent(item.skillId, "skill-when", () => item.binding.when(ctx))) {
         this.idx++;
         continue;
       }
-      if (skill.forced) {
+      if (item.binding.forced) {
         this.idx++;
         this.dedupe?.add(skillKey(item));
-        guardContent(item.skillId, "skill-effect", () => skill.effect!(ctx));
+        guardContent(item.skillId, "skill-effect", () => item.binding.effect(ctx));
         return; // let any pushed frames run before the next trigger
       }
       // on-death caveat: an optional (non-forced) on-death skill owned by the

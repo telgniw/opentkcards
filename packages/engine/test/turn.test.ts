@@ -111,21 +111,29 @@ const phaseSkipContent: ContentModule = {
   skills: [
     {
       id: "loc-lazy",
-      at: "on-phase-start",
-      forced: true,
-      when: (ctx) => ctx.phase?.id === "discard" && ctx.phase.player === ctx.owner,
-      effect: (ctx) => {
-        ctx.phase!.skipped = true;
-      },
+      triggers: [
+        {
+          at: "on-phase-start",
+          forced: true,
+          when: (ctx) => ctx.phase?.id === "discard" && ctx.phase.player === ctx.owner,
+          effect: (ctx) => {
+            ctx.phase!.skipped = true;
+          },
+        },
+      ],
     },
     {
       id: "loc-lazy-opt", // optional variant: the owner is OFFERED the skip
-      at: "on-phase-start",
-      forced: false,
-      when: (ctx) => ctx.phase?.id === "discard" && ctx.phase.player === ctx.owner,
-      effect: (ctx) => {
-        ctx.phase!.skipped = true;
-      },
+      triggers: [
+        {
+          at: "on-phase-start",
+          forced: false,
+          when: (ctx) => ctx.phase?.id === "discard" && ctx.phase.player === ctx.owner,
+          effect: (ctx) => {
+            ctx.phase!.skipped = true;
+          },
+        },
+      ],
     },
   ],
   characters: [

@@ -48,12 +48,18 @@ export interface CardDef {
   rescue?: boolean;
 }
 
+export interface TriggerBinding {
+  at: TimingPoint;
+  forced: boolean;
+  when: (ctx: TriggerContext) => boolean;
+  effect: (ctx: TriggerContext) => void;
+}
+
 export interface SkillDef {
   id: string;
-  at?: TimingPoint; // omit for passive skills (modifiers or pure markers)
-  forced?: boolean; // required when at is set
-  when?: (ctx: TriggerContext) => boolean;
-  effect?: (ctx: TriggerContext) => void;
+  // at most one binding per timing point; omit (or empty) for passive
+  // skills (pure markers or stat modifiers)
+  triggers?: TriggerBinding[];
   modifiers?: StatModifiers;
 }
 
@@ -141,17 +147,11 @@ export class Registry {
           throw new Error(`character ${c.id} references unknown skill ${s}`);
     }
     for (const s of this.skills.values()) {
-      if (s.at === undefined) {
-        // passive skills (modifiers or pure markers) carry no trigger fields;
-        // trigger fields without an 'at' would silently never fire
-        if (s.forced !== undefined || s.when !== undefined || s.effect !== undefined)
-          throw new Error(`skill ${s.id} sets forced/when/effect but no 'at'`);
-        continue;
+      const seen = new Set<string>();
+      for (const b of s.triggers ?? []) {
+        if (seen.has(b.at)) throw new Error(`skill ${s.id} binds ${b.at} twice`);
+        seen.add(b.at);
       }
-      if (s.forced === undefined || s.when === undefined || s.effect === undefined)
-        throw new Error(
-          `skill ${s.id} sets 'at' but is missing forced/when/effect`,
-        );
     }
   }
 

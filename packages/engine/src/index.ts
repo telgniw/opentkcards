@@ -1,4 +1,4 @@
-export const ENGINE_VERSION = "0.0.2";
+export const ENGINE_VERSION = "0.0.3";
 export { Game, type GameConfig, type SubmitResult } from "./game.js";
 export {
   buildRegistry,
@@ -12,6 +12,7 @@ export {
   type SkillDef,
   type StatModifiers,
   type TargetSpec,
+  type TriggerBinding,
 } from "./content.js";
 export type {
   DamagePayload,

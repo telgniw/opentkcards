@@ -39,16 +39,20 @@ const rescueModule: ContentModule = {
       // only after the rescue window resolved (RescueFrame sits above
       // DamageFrame), recording what it observes at fire time
       id: "loc-witness",
-      at: "after-damage-applied",
-      forced: true,
-      when: (ctx) => ctx.damage !== undefined,
-      effect: (ctx) => {
-        witnessed.push({
-          applied: ctx.damage!.applied,
-          targetAlive: ctx.alivePlayers().includes(ctx.damage!.target),
-          logLen: currentGame!.eventLog.length,
-        });
-      },
+      triggers: [
+        {
+          at: "after-damage-applied",
+          forced: true,
+          when: (ctx) => ctx.damage !== undefined,
+          effect: (ctx) => {
+            witnessed.push({
+              applied: ctx.damage!.applied,
+              targetAlive: ctx.alivePlayers().includes(ctx.damage!.target),
+              logLen: currentGame!.eventLog.length,
+            });
+          },
+        },
+      ],
     },
   ],
   characters: [

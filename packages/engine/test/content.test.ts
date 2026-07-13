@@ -61,10 +61,14 @@ describe("content registry", () => {
   it("rejects characters listing a skill twice", () => {
     const skill = {
       id: "fx-s",
-      at: "on-death" as const,
-      forced: true,
-      when: () => true,
-      effect: () => {},
+      triggers: [
+        {
+          at: "on-death" as const,
+          forced: true,
+          when: () => true,
+          effect: () => {},
+        },
+      ],
     };
     expect(() =>
       buildRegistry([
@@ -79,10 +83,14 @@ describe("content registry", () => {
   it("accepts valid skill references and unknown-id getters throw", () => {
     const skill = {
       id: "fx-s",
-      at: "on-death" as const,
-      forced: true,
-      when: () => true,
-      effect: () => {},
+      triggers: [
+        {
+          at: "on-death" as const,
+          forced: true,
+          when: () => true,
+          effect: () => {},
+        },
+      ],
     };
     const r = buildRegistry([
       mod({
@@ -92,28 +100,6 @@ describe("content registry", () => {
     ]);
     expect(r.character("fx-c").skills).toEqual(["fx-s"]);
     expect(() => r.card("nope")).toThrow(/unknown card/i);
-  });
-
-  it("rejects a triggered skill missing forced/when/effect", () => {
-    expect(() =>
-      buildRegistry([
-        mod({
-          skills: [{ id: "fx-broken", at: "on-death" }],
-        }),
-      ]),
-    ).toThrow(/fx-broken/);
-  });
-
-  it("rejects trigger fields on a skill with no 'at'", () => {
-    expect(() =>
-      buildRegistry([
-        mod({
-          skills: [
-            { id: "x-dead", forced: true, when: () => true, effect: () => {} },
-          ],
-        }),
-      ]),
-    ).toThrow(/x-dead/);
   });
 
   it("accepts a passive skill with no at/forced/when/effect", () => {

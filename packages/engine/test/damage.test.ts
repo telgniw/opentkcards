@@ -87,9 +87,12 @@ describe("damage cause card", () => {
         resolve: (ctx, targets, card) => ctx.dealDamage(targets[0]!, 1, { card }),
       }],
       skills: [{
-        id: "loc-witness", at: "before-damage-applied", forced: true,
-        when: (ctx) => ctx.damage?.target === ctx.owner,
-        effect: (ctx) => { seen.push(ctx.damage!.card?.defId ?? "none"); },
+        id: "loc-witness",
+        triggers: [{
+          at: "before-damage-applied", forced: true,
+          when: (ctx) => ctx.damage?.target === ctx.owner,
+          effect: (ctx) => { seen.push(ctx.damage!.card?.defId ?? "none"); },
+        }],
       }],
       characters: [
         { id: "loc-vanilla", maxHp: 4, skills: [] },
@@ -128,10 +131,12 @@ describe("damage cause card", () => {
       version: "0.0.0",
       skills: [{
         id: "loc-watch",
-        at: "before-damage-applied",
-        forced: true,
-        when: (ctx) => ctx.damage !== undefined,
-        effect: (ctx) => { seen.push(ctx.damage!.card?.defId); },
+        triggers: [{
+          at: "before-damage-applied",
+          forced: true,
+          when: (ctx) => ctx.damage !== undefined,
+          effect: (ctx) => { seen.push(ctx.damage!.card?.defId); },
+        }],
       }],
       characters: [
         { id: "loc-bare-vanilla", maxHp: 4, skills: [] },
@@ -173,38 +178,50 @@ describe("damage redirect", () => {
     skills: [
       {
         id: "loc-deflect",
-        at: "before-damage-applied",
-        forced: true,
-        when: (ctx) => ctx.damage?.target === ctx.owner,
-        effect: (ctx) => {
-          deflectedBy.push(ctx.owner);
-          const other = ctx
-            .alivePlayers()
-            .find((p) => p !== ctx.owner && p !== ctx.damage!.source)!;
-          ctx.damage!.target = other;
-          ctx.damage!.redirected = { by: ctx.owner };
-        },
+        triggers: [
+          {
+            at: "before-damage-applied",
+            forced: true,
+            when: (ctx) => ctx.damage?.target === ctx.owner,
+            effect: (ctx) => {
+              deflectedBy.push(ctx.owner);
+              const other = ctx
+                .alivePlayers()
+                .find((p) => p !== ctx.owner && p !== ctx.damage!.source)!;
+              ctx.damage!.target = other;
+              ctx.damage!.redirected = { by: ctx.owner };
+            },
+          },
+        ],
       },
       {
         id: "loc-watch",
-        at: "before-damage-applied",
-        forced: true,
-        when: (ctx) => ctx.damage?.target === ctx.owner,
-        effect: (ctx) => {
-          redirectWitness.push(ctx.owner);
-        },
+        triggers: [
+          {
+            at: "before-damage-applied",
+            forced: true,
+            when: (ctx) => ctx.damage?.target === ctx.owner,
+            effect: (ctx) => {
+              redirectWitness.push(ctx.owner);
+            },
+          },
+        ],
       },
       {
         id: "loc-tough",
-        at: "before-damage-applied",
-        forced: true,
-        when: (ctx) =>
-          ctx.damage !== undefined &&
-          ctx.damage.target === ctx.owner &&
-          ctx.damage.amount > 0,
-        effect: (ctx) => {
-          ctx.damage!.amount -= 1;
-        },
+        triggers: [
+          {
+            at: "before-damage-applied",
+            forced: true,
+            when: (ctx) =>
+              ctx.damage !== undefined &&
+              ctx.damage.target === ctx.owner &&
+              ctx.damage.amount > 0,
+            effect: (ctx) => {
+              ctx.damage!.amount -= 1;
+            },
+          },
+        ],
       },
     ],
     characters: [
@@ -491,10 +508,14 @@ describe("effect-capable mode on-death", () => {
       skills: [
         {
           id: "loc-avenge", // forced deathrattle: strikes back at a
-          at: "on-death",
-          forced: true,
-          when: (ctx) => ctx.dying?.player === ctx.owner,
-          effect: (ctx) => ctx.dealDamage("a", 1),
+          triggers: [
+            {
+              at: "on-death",
+              forced: true,
+              when: (ctx) => ctx.dying?.player === ctx.owner,
+              effect: (ctx) => ctx.dealDamage("a", 1),
+            },
+          ],
         },
       ],
       characters: [

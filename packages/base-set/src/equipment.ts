@@ -44,23 +44,27 @@ export const equipment: CardDef[] = [
 // wearer never sees a dodge window, and the attacker's use stays spent.
 export const blackGuardSkill: SkillDef = {
   id: SKILL.blackGuard,
-  at: "before-card-played",
-  forced: true,
-  when: (ctx) => {
-    const pc = ctx.playedCard;
-    return (
-      pc !== undefined &&
-      pc.card.defId === CARD.attack &&
-      (pc.card.suit === "spade" || pc.card.suit === "club") &&
-      pc.targets.includes(ctx.owner) &&
-      ctx.inResolution(pc.card.instanceId)
-    );
-  },
-  effect: (ctx) =>
-    ctx.moveCards(
-      [ctx.playedCard!.card.instanceId],
-      { zone: "resolution" },
-      { zone: "discard" },
-      "armor-void",
-    ),
+  triggers: [
+    {
+      at: "before-card-played",
+      forced: true,
+      when: (ctx) => {
+        const pc = ctx.playedCard;
+        return (
+          pc !== undefined &&
+          pc.card.defId === CARD.attack &&
+          (pc.card.suit === "spade" || pc.card.suit === "club") &&
+          pc.targets.includes(ctx.owner) &&
+          ctx.inResolution(pc.card.instanceId)
+        );
+      },
+      effect: (ctx) =>
+        ctx.moveCards(
+          [ctx.playedCard!.card.instanceId],
+          { zone: "resolution" },
+          { zone: "discard" },
+          "armor-void",
+        ),
+    },
+  ],
 };

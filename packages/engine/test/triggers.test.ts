@@ -176,10 +176,14 @@ const fizzleModule: ContentModule = {
   skills: [
     {
       id: "fizz-guard", // optional: after any damage resolves, owner may draw 1
-      at: "after-damage-applied",
-      forced: false,
-      when: (ctx) => ctx.damage !== undefined,
-      effect: (ctx) => ctx.draw(ctx.owner, 1),
+      triggers: [
+        {
+          at: "after-damage-applied",
+          forced: false,
+          when: (ctx) => ctx.damage !== undefined,
+          effect: (ctx) => ctx.draw(ctx.owner, 1),
+        },
+      ],
     },
     {
       // forced, same seam as fizz-guard: discards the wearer's armor. The
@@ -187,16 +191,20 @@ const fizzleModule: ContentModule = {
       // reader yet); character skills queue before equipment-granted ones,
       // so this runs first and the granted item must fizzle at dequeue.
       id: "fizz-shed",
-      at: "after-damage-applied",
-      forced: true,
-      when: (ctx) => ctx.damage !== undefined && ctx.damage.target === ctx.owner,
-      effect: (ctx) =>
-        ctx.moveCards(
-          [901],
-          { zone: "equipment", owner: ctx.owner },
-          { zone: "discard" },
-          "shed",
-        ),
+      triggers: [
+        {
+          at: "after-damage-applied",
+          forced: true,
+          when: (ctx) => ctx.damage !== undefined && ctx.damage.target === ctx.owner,
+          effect: (ctx) =>
+            ctx.moveCards(
+              [901],
+              { zone: "equipment", owner: ctx.owner },
+              { zone: "discard" },
+              "shed",
+            ),
+        },
+      ],
     },
   ],
   characters: [

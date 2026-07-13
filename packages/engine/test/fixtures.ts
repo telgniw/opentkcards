@@ -158,38 +158,73 @@ export const fixtures: ContentModule = {
   skills: [
     {
       id: "fx-tough", // forced: incoming damage reduced by 1
-      at: "before-damage-applied",
-      forced: true,
-      when: (ctx) =>
-        ctx.damage !== undefined &&
-        ctx.damage.target === ctx.owner &&
-        ctx.damage.amount > 0,
-      effect: (ctx) => {
-        ctx.damage!.amount -= 1;
-      },
+      triggers: [
+        {
+          at: "before-damage-applied",
+          forced: true,
+          when: (ctx) =>
+            ctx.damage !== undefined &&
+            ctx.damage.target === ctx.owner &&
+            ctx.damage.amount > 0,
+          effect: (ctx) => {
+            ctx.damage!.amount -= 1;
+          },
+        },
+      ],
     },
     {
       id: "fx-alert", // optional: when any card is played, owner may draw 1
-      at: "after-card-played",
-      forced: false,
-      when: (ctx) => ctx.playedCard !== undefined,
-      effect: (ctx) => ctx.draw(ctx.owner, 1),
+      triggers: [
+        {
+          at: "after-card-played",
+          forced: false,
+          when: (ctx) => ctx.playedCard !== undefined,
+          effect: (ctx) => ctx.draw(ctx.owner, 1),
+        },
+      ],
     },
     {
       id: "fx-legacy", // forced deathrattle: every other player draws 1
-      at: "on-death",
-      forced: true,
-      when: (ctx) => ctx.dying !== undefined && ctx.dying.player === ctx.owner,
-      effect: (ctx) => {
-        // zones are intact during the on-death seam (cleanup runs after);
-        // the gift only happens if the owner still holds a card, pinning that
-        const parting = ctx.handOf(ctx.owner).length;
-        for (const p of ctx.alivePlayers()) ctx.draw(p, parting > 0 ? 1 : 0);
-      },
+      triggers: [
+        {
+          at: "on-death",
+          forced: true,
+          when: (ctx) => ctx.dying !== undefined && ctx.dying.player === ctx.owner,
+          effect: (ctx) => {
+            // zones are intact during the on-death seam (cleanup runs after);
+            // the gift only happens if the owner still holds a card, pinning that
+            const parting = ctx.handOf(ctx.owner).length;
+            for (const p of ctx.alivePlayers()) ctx.draw(p, parting > 0 ? 1 : 0);
+          },
+        },
+      ],
     },
     {
       id: "fx-farsight", // passive: owner sees everyone 1 seat closer
       modifiers: { distanceToOthers: -1 },
+    },
+    {
+      id: "fx-echo", // fires at two timing points of the same damage event
+      triggers: [
+        {
+          at: "before-damage-applied",
+          forced: true,
+          when: (ctx) => ctx.damage !== undefined && ctx.damage.target === ctx.owner,
+          effect: (ctx) => {
+            ctx.damage!.amount -= 1;
+          },
+        },
+        {
+          at: "after-damage-applied",
+          forced: true,
+          when: (ctx) =>
+            ctx.damage !== undefined &&
+            ctx.damage.target === ctx.owner &&
+            ctx.damage.applied &&
+            ctx.hpOf(ctx.owner) < ctx.maxHpOf(ctx.owner),
+          effect: (ctx) => ctx.heal(ctx.owner, 1),
+        },
+      ],
     },
   ],
   characters: [
@@ -198,6 +233,7 @@ export const fixtures: ContentModule = {
     { id: "fx-owl", maxHp: 3, skills: ["fx-alert"] },
     { id: "fx-martyr", maxHp: 3, skills: ["fx-legacy"] },
     { id: "fx-skittish", maxHp: 3, skills: ["fx-farsight"] },
+    { id: "fx-sentinel", maxHp: 4, skills: ["fx-echo"] },
   ],
   modes: [
     {
