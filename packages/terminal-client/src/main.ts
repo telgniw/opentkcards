@@ -36,6 +36,10 @@ const send = (m: ClientMessage) => {
 let answering = false;
 let lastQuestionId = "";
 let lastView: Extract<ServerMessage, { t: "view" }> | null = null;
+// discard-pile additions double as a play-by-play: every played card ends up
+// in the public discard pile after it resolves, so narrating new entries is
+// the only way to see what bots did between two view snapshots.
+let discardSeen = 0;
 // once stdin drains (piped input, scripted smoke tests) rl.question() throws
 // ERR_USE_AFTER_CLOSE on every further call; without this guard the finally
 // block below retries unconditionally, and since the throw is synchronous
@@ -98,12 +102,27 @@ ws.onmessage = (ev) => {
           m.players.map((p) => `${p.seat}:${p.name}${p.bot ? "(bot)" : ""}${p.connected ? "" : "(away)"}`).join(" "),
       );
       break;
-    case "view":
+    case "view": {
+      const pile = m.view.discardPile;
+      if (lastView === null) {
+        discardSeen = pile.length; // resuming mid-game: skip the history dump
+      } else {
+        if (pile.length < discardSeen) {
+          console.log(">> discard pile reshuffled into the draw pile");
+          discardSeen = 0;
+        }
+        for (let i = discardSeen; i < pile.length; i++) {
+          const c = pile[i]!;
+          console.log(`>> discard: ${c.defId}(${c.suit}${c.rank})`);
+        }
+        discardSeen = pile.length;
+      }
       lastView = m;
       console.log(renderView(m.view));
       if (m.view.finished) process.exit(0);
       void promptAnswer();
       break;
+    }
     case "superseded":
       console.log("this seat was resumed from another terminal; exiting");
       process.exit(0);
