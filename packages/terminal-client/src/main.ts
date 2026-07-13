@@ -36,6 +36,9 @@ const send = (m: ClientMessage) => {
 let answering = false;
 let lastQuestionId = "";
 let lastView: Extract<ServerMessage, { t: "view" }> | null = null;
+// seat -> lobby name, refreshed from every room-state broadcast; after game
+// start the seat numbers are the engine seats, so the mapping stays correct
+let seatNames = new Map<number, string>();
 // discard-pile additions double as a play-by-play: every played card ends up
 // in the public discard pile after it resolves, so narrating new entries is
 // the only way to see what bots did between two view snapshots.
@@ -109,6 +112,7 @@ ws.onmessage = (ev) => {
       if (create) console.log("type 'start' + enter to begin when everyone joined");
       break;
     case "room-state":
+      seatNames = new Map(m.players.map((p) => [p.seat, p.name]));
       console.log(
         `[room ${m.phase}] ` +
           m.players.map((p) => `${p.seat}:${p.name}${p.bot ? "(bot)" : ""}${p.connected ? "" : "(away)"}`).join(" "),
@@ -130,10 +134,13 @@ ws.onmessage = (ev) => {
         discardSeen = pile.length;
       }
       lastView = m;
-      console.log(renderView(m.view));
+      console.log(renderView(m.view, seatNames));
       if (m.view.finished) process.exit(0);
-      if (m.view.pending && !m.view.pending.question)
-        console.log(`waiting on ${m.view.pending.to}...`);
+      if (m.view.pending && !m.view.pending.question) {
+        const seat = Number(m.view.pending.to.slice("seat-".length));
+        const who = seatNames.get(seat);
+        console.log(`waiting on ${m.view.pending.to}${who ? ` (${who})` : ""}...`);
+      }
       void promptAnswer();
       break;
     }

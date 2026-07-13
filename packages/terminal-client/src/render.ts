@@ -1,6 +1,6 @@
 import type { PlayerView } from "@opencards/server";
 
-export function renderView(v: PlayerView): string {
+export function renderView(v: PlayerView, names?: Map<number, string>): string {
   const lines: string[] = [];
   const turn = v.turn ? `turn: ${v.turn.active} / ${v.turn.phase}` : "no turn";
   lines.push(`--- ${turn} | draw pile ${v.drawPileCount} ---`);
@@ -9,8 +9,10 @@ export function renderView(v: PlayerView): string {
     const role = s.role ?? "?";
     const eq = s.equipment.map((c) => c.defId).join(",") || "-";
     const dead = s.alive ? "" : " DEAD";
+    // lobby names live only in room-state; the caller passes the latest map
+    const who = names?.get(s.seat);
     lines.push(
-      `${you}seat ${s.seat} ${s.player} [${s.character.id}] hp ${s.hp}/${s.maxHp} hand ${s.handCount} eq ${eq} role ${role}${dead}`,
+      `${you}seat ${s.seat} ${s.player}${who ? `=${who}` : ""} [${s.character.id}] hp ${s.hp}/${s.maxHp} hand ${s.handCount} eq ${eq} role ${role}${dead}`,
     );
   }
   lines.push(`your hand: ${v.yourHand.map((c) => `${c.defId}(${c.suit}${c.rank})`).join(" ") || "empty"}`);
