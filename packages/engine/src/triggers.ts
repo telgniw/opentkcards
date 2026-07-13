@@ -180,6 +180,7 @@ class TriggerQueueFrame extends Frame {
         prompt: `skill.${item.skillId}.offer`,
         options: [
           { id: "yes", label: "opt.yes", action: { type: "choose", value: "yes" } },
+          // literal id "no" is load-bearing: the server's PassPreferringAgent keys its disconnect-decline on it; renaming would silently degrade the fallback to a random pick on offers
           { id: "no", label: "opt.no", action: { type: "choose", value: "no" } },
         ],
       });

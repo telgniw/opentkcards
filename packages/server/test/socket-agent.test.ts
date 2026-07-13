@@ -107,8 +107,21 @@ describe("SocketAgent", () => {
     });
     a.onDisconnect();
     a.dispose();
-    vi.advanceTimersByTime(60_000);
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(resolved).toBe(false);
+  });
+
+  it("re-arms the grace window on a second disconnect after resume", async () => {
+    const a = new SocketAgent(new PassPreferringAgent(1), 60_000);
+    a.onDisconnect();
+    vi.advanceTimersByTime(60_000);
+    a.onResume(); // lapse, then reconnect
+    a.onDisconnect(); // second disconnect
+    // asked while disconnected but inside the fresh grace window: must park
+    // for the human, not fall through on a stale graceExpired flag
+    const p = a.decide(view, question("q4", [["x", "choose"]]));
+    vi.advanceTimersByTime(59_999); // still inside a fresh grace window
+    expect(a.deliver("q4", "x")).toBe(true); // NOT already handed to fallback
+    expect(await p).toEqual({ questionId: "q4", optionId: "x" });
   });
 });
