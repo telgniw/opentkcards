@@ -85,7 +85,9 @@ export const skills: SkillDef[] = [
   {
     // discard a heart hand card to transfer the whole incoming damage to
     // another player (never self); after the transferred damage lands, the
-    // receiver draws their lost hp (forced companion binding).
+    // receiver draws their lost hp (forced companion binding; fires only for
+    // the owner who redirected, so a second deflector never draws for this
+    // one's redirect).
     id: SKILL.damageRedirect,
     triggers: [
       {
