@@ -22,7 +22,6 @@ export const SKILL = {
   unlimitedTrickRange: "unlimited-trick-range",
   doubleResponse: "double-response",
   damageRedirect: "damage-redirect",
-  damageRedirectDraw: "damage-redirect-draw",
   skipDiscard: "skip-discard",
   claimDamageCard: "claim-damage-card",
   claimSourceCard: "claim-source-card",

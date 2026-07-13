@@ -6,7 +6,7 @@ export const characters: CharacterDef[] = [
   { id: CHARACTER.usurper, maxHp: 4, skills: [SKILL.claimDamageCard] },
   { id: CHARACTER.schemer, maxHp: 3, skills: [SKILL.claimSourceCard] },
   { id: CHARACTER.prodigy, maxHp: 3, skills: [SKILL.drawTwoDistribute] },
-  { id: CHARACTER.deflector, maxHp: 3, skills: [SKILL.damageRedirect, SKILL.damageRedirectDraw] },
+  { id: CHARACTER.deflector, maxHp: 3, skills: [SKILL.damageRedirect] },
   { id: CHARACTER.berserker, maxHp: 4, skills: [SKILL.unlimitedAttack] },
   { id: CHARACTER.reaver, maxHp: 4, skills: [SKILL.healOnDamageDealt] },
   { id: CHARACTER.artificer, maxHp: 3, skills: [SKILL.drawOnTrick, SKILL.unlimitedTrickRange] },

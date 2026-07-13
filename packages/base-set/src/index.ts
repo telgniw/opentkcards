@@ -11,7 +11,7 @@ export { makeHiddenRolesMode, DEFAULT_ROLE_TABLE } from "./mode.js";
 
 export const baseSet: ContentModule = {
   id: "base-set",
-  version: "0.0.1",
+  version: "0.0.2",
   cards: [...basics, ...tricks, ...equipment],
   skills: [blackGuardSkill, ...skills],
   characters,

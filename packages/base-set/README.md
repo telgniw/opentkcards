@@ -42,7 +42,7 @@ not), so line-length and pipe-alignment linting are scoped off for it.
 | usurper | 4 | claim-damage-card: after taking damage from a card still in resolution, may claim that card into hand instead of it discarding. |
 | schemer | 3 | claim-source-card: after taking damage from a living player, may take one card (hand or an exact equipment card) from that player into hand. |
 | prodigy | 3 | draw-two-distribute: after taking damage, may draw 2 and give each drawn card to any player (including self), once per point of damage. |
-| deflector | 3 | damage-redirect: before taking damage, may discard a heart card to redirect the damage to another player. damage-redirect-draw: after redirected damage lands, the receiver draws cards equal to their hp deficit. |
+| deflector | 3 | damage-redirect: before taking damage, may discard a heart card to redirect the damage to another player; after the redirected damage lands, the receiver draws cards equal to their hp deficit. |
 | berserker | 4 | unlimited-attack: lifts the once-per-play-phase limit on playing attack cards. |
 | reaver | 4 | heal-on-damage-dealt: after dealing damage to a target within distance 1, heal 1 if wounded. |
 | artificer | 3 | draw-on-trick: before playing a trick card, may draw 1. unlimited-trick-range: lifts card-theft's range restriction. |

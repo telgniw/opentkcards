@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CardDef } from "@opencards/engine";
 import { scenario } from "./scenario.js";
-import { CHARACTER } from "../src/ids.js";
+import { CHARACTER, SKILL } from "../src/ids.js";
+import { skills } from "../src/skills.js";
 
 // test-only card: deals 2 damage in one hit. No base-set card deals more
 // than 1, so the multi-point draw-two-distribute activation needs this to
@@ -169,6 +170,13 @@ describe("draw-two-distribute", () => {
 });
 
 describe("damage-redirect", () => {
+  it("damage-redirect is one skill id covering transfer and receiver draw", () => {
+    const def = skills.find((s) => s.id === SKILL.damageRedirect)!;
+    const ats = (def.triggers ?? []).map((b) => b.at).sort();
+    expect(ats).toEqual(["after-damage-applied", "before-damage-applied"]);
+    expect(skills.some((s) => s.id === "damage-redirect-draw")).toBe(false);
+  });
+
   it("full flow: discards a chosen heart, redirects to a non-self target, receiver draws lost hp", () => {
     const s = scenario([
       { hand: ["attack"] },
