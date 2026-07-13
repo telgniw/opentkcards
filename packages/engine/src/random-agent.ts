@@ -2,7 +2,9 @@ import type { Agent, AgentAnswer } from "./agent.js";
 import type { PlayerView } from "./view.js";
 import type { Question } from "./questions.js";
 
-// Tiny standalone PRNG so agent randomness never touches game state RNG.
+// Tiny standalone PRNG, deliberately not the engine's rng.ts (seedRng):
+// an agent sits outside the determinism boundary, so agent randomness must
+// never draw from the game-state RNG that seeds and shuffles the deck.
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {

@@ -104,7 +104,9 @@ it.
 Anything that answers questions implements the Agent interface:
 `decide(view, question) => Promise<AgentAnswer>`. Human network
 clients, scripted test bots, and model-driven AIs are interchangeable
-from the engine's point of view.
+from the engine's point of view. The engine ships RandomAgent as a
+reference implementation that answers uniformly at random, usable
+directly as a test or fallback bot or as a template for real agents.
 
 ## Content API
 
