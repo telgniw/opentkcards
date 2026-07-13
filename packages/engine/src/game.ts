@@ -14,6 +14,9 @@ export type SubmitResult =
   | { ok: true; events: GameEvent[]; pending: Question | null }
   | { ok: false; error: CommandError };
 
+// New fields must stay JSON-serializable: makeArtifact spreads them into
+// persisted replay artifacts. content is the sole exception — it carries
+// functions and is stripped and replaced by {id, version} descriptors.
 export interface GameConfig {
   content: ContentModule[];
   mode: string;

@@ -62,7 +62,7 @@ export function replayArtifact(a: ReplayArtifact, content: ContentModule[]): Gam
   return [...game.eventLog];
 }
 
-// FNV-1a over JSON lines; stable, dependency-free (moved from sim)
+// FNV-1a over JSON lines; stable, dependency-free
 export function hashEvents(events: GameEvent[]): string {
   let h = 0x811c9dc5;
   for (const e of events) {

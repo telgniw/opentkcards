@@ -4,6 +4,7 @@ import {
   hashEvents,
   makeArtifact,
   replayArtifact,
+  ReplayDivergedError,
   ReplayVersionError,
 } from "../src/replay.js";
 import { fixtures } from "./fixtures.js";
@@ -59,5 +60,14 @@ describe("replay artifacts", () => {
     expect(() =>
       replayArtifact(artifact, [{ ...fixtures, version: "0.0.2" }]),
     ).toThrow(ReplayVersionError);
+  });
+
+  it("throws ReplayDivergedError when a command is rejected mid-replay", async () => {
+    const { commands } = await runToEnd();
+    expect(commands.length).toBeGreaterThan(0); // guard: a corrupt command must exist to reject
+    const corrupted = [...commands];
+    corrupted[0] = { ...corrupted[0]!, optionId: "no-such-option" };
+    const artifact = makeArtifact(CONFIG, corrupted);
+    expect(() => replayArtifact(artifact, [fixtures])).toThrow(ReplayDivergedError);
   });
 });
