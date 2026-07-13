@@ -1,0 +1,13 @@
+{
+  "name": "@opencards/terminal-client",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "devDependencies": {
+    "@opencards/server": "workspace:*"
+  }
+}

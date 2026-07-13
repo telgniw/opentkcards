@@ -54,6 +54,12 @@ importers:
         specifier: workspace:*
         version: link:../engine
 
+  packages/terminal-client:
+    devDependencies:
+      '@opencards/server':
+        specifier: workspace:*
+        version: link:../server
+
 packages:
 
   '@esbuild/aix-ppc64@0.28.1':
