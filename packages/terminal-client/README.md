@@ -1,7 +1,7 @@
 # @opencards/terminal-client
 
-Throwaway debug client for the server. No tests, no compatibility
-promise; it is deleted when the web client lands.
+Debug client for the server. No tests and no compatibility promise;
+it is kept as a development tool alongside future clients.
 
 ## Run
 
