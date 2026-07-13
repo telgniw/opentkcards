@@ -19,6 +19,10 @@ export interface RoomSeatInfo {
   bot: boolean;
 }
 
+// Layer boundary: protocol codes come from the server's own message
+// handling; engine CommandErrorCodes pass through the same error channel
+// when an answer is rejected. Overlapping-looking members (wrong-phase here
+// vs the engine's game-finished) are intentional -- different layers.
 export type ProtocolErrorCode =
   | "protocol-mismatch"
   | "hello-required"
@@ -50,9 +54,16 @@ export type ParseResult =
 // render are part of the protocol surface, re-exported here
 export type { PlayerView, Question, QuestionOption } from "@opencards/engine";
 
+// Non-empty, length-capped string; the default 128 cap assumes engine
+// question/option ids stay short.
 const str = (v: unknown, max = 128): v is string =>
   typeof v === "string" && v.length >= 1 && v.length <= max;
 
+// Contract: each accepted message is reconstructed from whitelisted fields,
+// so unknown/extra fields are dropped and never reach the typed message --
+// security hygiene at the trust boundary. The parser checks shape only:
+// RANGE checks (seatCount 4-8) and protocol-version EQUALITY are policy,
+// deferred to the ws handler.
 export function parseClientMessage(raw: string): ParseResult {
   let m: unknown;
   try {

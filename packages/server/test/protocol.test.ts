@@ -17,6 +17,13 @@ describe("parseClientMessage", () => {
     }
   });
 
+  it("strips unknown extra fields on reconstruction", () => {
+    expect(parseClientMessage(JSON.stringify({ t: "start-game", evil: 1 }))).toEqual({
+      ok: true,
+      msg: { t: "start-game" },
+    });
+  });
+
   it("rejects malformed JSON", () => {
     expect(parseClientMessage("{nope")).toEqual({ ok: false, code: "malformed-message" });
   });
@@ -36,6 +43,8 @@ describe("parseClientMessage", () => {
       { t: "join-room", code: "ABCDE" },
       { t: "answer", questionId: "q1" },
       { t: "join-room", code: "ABCDE", name: "x".repeat(25) },
+      { t: "create-room", name: "", seatCount: 4 },
+      { t: "create-room", name: "yi", seatCount: 4.5 },
     ];
     for (const m of bad)
       expect(parseClientMessage(JSON.stringify(m))).toEqual({
