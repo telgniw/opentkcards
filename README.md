@@ -27,11 +27,13 @@ milestone. No UI or networking yet.
 pnpm-workspace monorepo. The npm scope `@opencards` is a placeholder pending
 the final name.
 
-| Package             | Purpose                                               |
-| ------------------- | ----------------------------------------------------- |
-| `packages/engine`   | Core rules engine, plugin and agent APIs              |
-| `packages/sim`      | Seeded self-play test harness                         |
-| `packages/base-set` | Base card set, characters, hidden-role mode           |
+| Package                    | Purpose                                     |
+| -------------------------- | ------------------------------------------- |
+| `packages/engine`          | Core rules engine, plugin and agent APIs    |
+| `packages/sim`             | Seeded self-play test harness               |
+| `packages/base-set`        | Base card set, characters, hidden-role mode |
+| `packages/server`          | WebSocket game server                       |
+| `packages/terminal-client` | Throwaway terminal debug client             |
 
 ## Clean-room policy
 
