@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { replayArtifact, hashEvents } from "@opencards/engine";
+import { replayArtifact, hashEvents, type Agent } from "@opencards/engine";
 import { baseSet } from "@opencards/base-set";
 import { Room } from "../src/room.js";
 import { FakeConnection, autoplay, testRoomOptions } from "./helpers.js";
@@ -79,9 +79,38 @@ describe("Room game", () => {
       room.join("host", host);
       room.startGame(host);
       const v = host.last("view")!.view;
-      seats.push(v.seats.find((s) => s.player === v.you)!.seat);
+      const seat = v.seats.find((s) => s.player === v.you)!.seat;
+      // room-state must report the host's post-shuffle seat, not lobby slot 0
+      expect(host.last("room-state")!.host).toBe(seat);
+      seats.push(seat);
     }
     expect(new Set(seats).size).toBeGreaterThan(1);
+  });
+
+  it("a bot rejection crashes the room: clients told, crash replay written, room closed", async () => {
+    const d = dir();
+    // a bot that forges its answers: the engine rejects them, the drive loop
+    // treats a rejected bot answer as fatal and runs the crash path
+    const bogusBot: Agent = {
+      decide: () => Promise.resolve({ questionId: "bogus", optionId: "bogus" }),
+    };
+    const room = new Room("AAAAA", 4, testRoomOptions(d, { botFactory: () => bogusBot }));
+    const host = new FakeConnection();
+    room.join("host", host);
+    room.startGame(host);
+    // deterministic regardless of where the shuffle puts the human: autoplay
+    // answers any human questions until the first bot question crashes the
+    // room and flips phase off "playing", which ends the autoplay loop
+    await autoplay(room, host, 2);
+    await room.done;
+    expect(room.phase).toBe("crashed");
+    expect(host.last("error")!.code).toBe("room-crashed");
+    const files = readdirSync(d);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toContain("-crashed");
+    const stored = JSON.parse(readFileSync(join(d, files[0]!), "utf8"));
+    expect(stored.crashCommand).toMatchObject({ questionId: "bogus", optionId: "bogus" });
+    expect(host.closed).toBe(true);
   });
 
   it("an illegal answer is rejected, the question stays pending, no view is pushed", async () => {

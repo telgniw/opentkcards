@@ -127,7 +127,11 @@ export class Room {
       }
       m.playerId = id;
       m.agent = new SocketAgent(this.opts.fallbackFactory(seat), this.opts.graceMs);
-      if (!m.conn) m.agent.onDisconnect(); // joined, then dropped before start
+      // Defense-in-depth: unreachable under current lobby semantics (a guest
+      // disconnect splices the member out, a host disconnect closes the
+      // room), but if lobby disconnects ever keep the member's slot instead,
+      // their seat must start on the grace timer rather than parked forever.
+      if (!m.conn) m.agent.onDisconnect();
       this.seats.set(id, { name: m.name, bot: false, member: m, agent: m.agent });
     });
 
@@ -177,7 +181,10 @@ export class Room {
         const r = g.submit(cmd);
         if (!r.ok) {
           // bots and the fallback pick from engine-enumerated options, so a
-          // rejection can only be a stale/forged human answer
+          // rejection can only be a stale/forged human answer. The fallback
+          // also flows through this non-bot branch (inside SocketAgent), but
+          // it always picks from q.options, so only a live human can
+          // actually reach the rejection path.
           if (seat.bot) throw new Error(`bot answer rejected: ${r.error.code}`);
           seat.member?.conn?.send({ t: "error", code: r.error.code, message: "answer rejected" });
           continue; // same question stays pending; ask the seat again
@@ -249,7 +256,8 @@ export class Room {
       t: "room-state",
       phase: this.phase,
       seatCount: this.seatCount,
-      host: 0,
+      // seatOf: lobby slot 0 before start, the host's shuffled seat after
+      host: this.members[0] ? this.seatOf(this.members[0]) : 0,
       players,
     };
     for (const m of this.members) m.conn?.send(msg);
