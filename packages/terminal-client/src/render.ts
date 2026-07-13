@@ -21,14 +21,20 @@ export function renderView(v: PlayerView): string {
 export function renderQuestion(v: PlayerView): string | null {
   const q = v.pending?.question;
   if (!q) return null;
+  // options reference cards by instance id; show the physical card (suit and
+  // rank matter: black-guard armor, heart fodder for damage-redirect, ...)
+  const cardRef = (id: number) => {
+    const c = v.yourHand.find((h) => h.instanceId === id);
+    return c ? `${c.defId}(${c.suit}${c.rank})` : `#${id}`;
+  };
   const opts = q.options
     .map((o, i) => {
       const a = o.action;
       const detail =
         a.type === "play-card"
-          ? `play ${a.card}${a.targets.length ? " -> " + a.targets.join(",") : ""}`
+          ? `play ${cardRef(a.card)}${a.targets.length ? " -> " + a.targets.join(",") : ""}`
           : a.type === "respond-card"
-            ? `respond ${a.card}`
+            ? `respond ${cardRef(a.card)}`
             : a.type === "choose"
               ? `choose ${a.value}`
               : "pass";

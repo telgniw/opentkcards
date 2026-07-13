@@ -52,10 +52,22 @@ rl.on("close", () => {
 });
 
 async function promptAnswer(): Promise<void> {
-  if (answering || !lastView || stdinClosed) return;
+  if (answering || !lastView) return;
   const v = lastView.view;
   const q = v.pending?.question;
   if (!q || q.id === lastQuestionId) return;
+  // a single option means the engine left no decision (pass-only windows,
+  // forced picks): submit it without stopping manual play. Runs even after
+  // stdin closes -- no readline involved.
+  if (q.options.length === 1) {
+    const only = q.options[0]!;
+    console.log(renderQuestion(v)!);
+    console.log(`(auto: only option, submitted ${only.label})`);
+    lastQuestionId = q.id;
+    send({ t: "answer", questionId: q.id, optionId: only.id });
+    return;
+  }
+  if (stdinClosed) return;
   answering = true;
   try {
     const text = renderQuestion(v)!;
@@ -120,6 +132,8 @@ ws.onmessage = (ev) => {
       lastView = m;
       console.log(renderView(m.view));
       if (m.view.finished) process.exit(0);
+      if (m.view.pending && !m.view.pending.question)
+        console.log(`waiting on ${m.view.pending.to}...`);
       void promptAnswer();
       break;
     }
