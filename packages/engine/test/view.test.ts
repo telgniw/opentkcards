@@ -64,7 +64,7 @@ describe("viewFor", () => {
     expect(theirs?.question).toBeNull(); // the options: private
   });
 
-  it("turn carries exactly active and phase, by value", () => {
+  it("turn carries exactly active and phase", () => {
     const g = newGame();
     const v = g.viewFor("p1");
     expect(Object.keys(v.turn!).sort()).toEqual(["active", "phase"]);

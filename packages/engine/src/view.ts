@@ -52,6 +52,8 @@ export function buildView(
     yourHand: me.hand.map((c) => ({ ...c })),
     drawPileCount: s.draw.length,
     discardPile: s.discard.map((c) => ({ ...c })),
+    // explicit, not { ...s.turn }: spread would alias the live playPhaseUses/
+    // playPhasePlays Records into the view (the declared type hides this)
     turn: s.turn ? { active: s.turn.active, phase: s.turn.phase } : null,
     pending: pending
       ? {
