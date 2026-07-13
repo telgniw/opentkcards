@@ -37,7 +37,8 @@ export type ProtocolErrorCode =
   | "bad-seat-count"
   | "not-your-question"
   | "server-full"
-  | "room-crashed";
+  | "room-crashed"
+  | "internal-error";
 
 export type ServerMessage =
   | { t: "welcome"; sessionToken: string; code: string; seat: number }

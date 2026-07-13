@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,7 +42,8 @@ class TestClient {
       const arm = (m: ServerMessage) => {
         if (pred(m)) {
           clearTimeout(timer);
-          this.inbox.splice(this.inbox.indexOf(m), 1);
+          const idx = this.inbox.indexOf(m);
+          if (idx >= 0) this.inbox.splice(idx, 1);
           res(m);
         } else this.waiters.push(arm);
       };
@@ -154,4 +155,77 @@ describe("server over real sockets", () => {
     const v = await c2.next((m) => m.t === "view");
     expect(v.t).toBe("view");
   }, 30_000);
+
+  it("a second create-room abandons the first lobby", async () => {
+    const c = new TestClient();
+    await c.connect(url());
+    c.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    c.send({ t: "create-room", name: "human", seatCount: 4 });
+    const wa = await c.next((m) => m.t === "welcome");
+    if (wa.t !== "welcome") throw new Error("unreachable");
+    c.send({ t: "create-room", name: "human", seatCount: 4 });
+    const wb = await c.next((m) => m.t === "welcome"); // still functional in room B
+    expect(wb.t === "welcome" && wb.code).not.toBe(wa.code);
+
+    // the abandoned single-member lobby closed via host-leave
+    const c2 = new TestClient();
+    await c2.connect(url());
+    c2.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    c2.send({ t: "join-room", code: wa.code, name: "guest" });
+    const err = await c2.next((m) => m.t === "error");
+    expect(err.t === "error" && err.code).toBe("unknown-room");
+  });
+
+  it("create -> start -> create leaves no zombie: the first seat resumes", async () => {
+    const c = new TestClient();
+    await c.connect(url());
+    c.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    c.send({ t: "create-room", name: "human", seatCount: 4 });
+    const wa = await c.next((m) => m.t === "welcome");
+    if (wa.t !== "welcome") throw new Error("unreachable");
+    c.send({ t: "start-game" });
+    await c.next((m) => m.t === "view");
+    // switching rooms must disconnect the playing seat into grace/fallback
+    c.send({ t: "create-room", name: "human", seatCount: 4 });
+    await c.next((m) => m.t === "welcome");
+
+    const c2 = new TestClient();
+    await c2.connect(url());
+    c2.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    c2.send({ t: "resume", code: wa.code, sessionToken: wa.sessionToken });
+    const w2 = await c2.next((m) => m.t === "welcome");
+    expect(w2.t).toBe("welcome");
+    const v = await c2.next((m) => m.t === "view");
+    expect(v.t).toBe("view");
+
+    // discriminates against the old overwrite behavior: without the detach,
+    // the seat's conn would still be client 1's socket and this resume would
+    // supersede and close it, killing its live seat in room B
+    await new Promise((r) => setTimeout(r, 50));
+    expect(c.inbox.find((m) => m.t === "superseded")).toBeUndefined();
+    expect(c.ws.readyState).toBe(WebSocket.OPEN);
+  }, 30_000);
+
+  it("a throwing room method fails only that socket with internal-error", async () => {
+    const { handleMessage } = await import("../src/ws-server.js");
+    const sent: ServerMessage[] = [];
+    let closed = false;
+    const conn = { send: (m: ServerMessage) => void sent.push(m), close: () => void (closed = true) };
+    const st = {
+      helloDone: true,
+      isAlive: true,
+      room: { startGame: () => { throw new Error("boom"); } } as never,
+    };
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(() =>
+        // registry/roomOptions are never reached: startGame throws first
+        handleMessage(st, conn, { t: "start-game" }, { registry: undefined, roomOptions: undefined } as never),
+      ).not.toThrow();
+    } finally {
+      errSpy.mockRestore();
+    }
+    expect(sent).toEqual([{ t: "error", code: "internal-error", message: "unexpected server error" }]);
+    expect(closed).toBe(true);
+  });
 });
