@@ -5,7 +5,7 @@ import { bareGame } from "./helpers.js";
 
 describe("multi-trigger SkillDef", () => {
   it("one skill id fires at two timing points of the same damage event", () => {
-    // fx-sentinel (added to fixtures in step 3) carries fx-echo:
+    // fx-sentinel carries fx-echo:
     //   before-damage-applied: reduce damage by 1 (forced)
     //   after-damage-applied: heal owner 1 (forced)
     const g = bareGame(["p1", "p2"], ["fx-vanilla", "fx-sentinel"]);
