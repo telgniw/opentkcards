@@ -1,4 +1,4 @@
-export const ENGINE_VERSION = "0.0.3";
+export { ENGINE_VERSION } from "./version.js";
 export { Game, type GameConfig, type SubmitResult } from "./game.js";
 export {
   buildRegistry,
@@ -43,5 +43,14 @@ export type { Agent, AgentAnswer } from "./agent.js";
 export { RandomAgent } from "./random-agent.js";
 export type { RulesQuery } from "./query.js";
 export { rngInt, seedRng, shuffle, type RngState } from "./rng.js";
+export {
+  hashEvents,
+  makeArtifact,
+  replayArtifact,
+  ReplayDivergedError,
+  ReplayVersionError,
+  type ContentDescriptor,
+  type ReplayArtifact,
+} from "./replay.js";
 // effectiveDistance/attackRange are deliberately NOT exported: content reads
 // distance and range through the RulesQuery/EffectContext facades only.

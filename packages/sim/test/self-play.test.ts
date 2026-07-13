@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { replayArtifact, hashEvents } from "@opencards/engine";
 import { runGame } from "../src/run-game.js";
-import { replayArtifact, hashEvents } from "../src/replay.js";
 import { fixtures } from "../../engine/test/fixtures.js";
 
 const config = (seed: number) => ({
@@ -27,7 +27,7 @@ describe("self-play", () => {
 
   it("replaying an artifact reproduces the exact event log", async () => {
     const live = await runGame(config(3), { agentSeed: 4, turnCap: 200 });
-    const replayed = replayArtifact(live.artifact);
+    const replayed = replayArtifact(live.artifact, [fixtures]);
     expect(hashEvents(replayed)).toBe(hashEvents(live.events));
   }, 20_000);
 

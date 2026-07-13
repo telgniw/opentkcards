@@ -1,5 +1,4 @@
-import type { ContentModule, GameConfig } from "@opencards/engine";
-import { hashEvents, replayArtifact } from "./replay.js";
+import { hashEvents, replayArtifact, type ContentModule, type GameConfig } from "@opencards/engine";
 import { runGame } from "./run-game.js";
 
 export interface BatchOptions {
@@ -77,7 +76,7 @@ export async function runBatch(o: BatchOptions): Promise<BatchReport> {
         agentSeed: seed,
         turnCap: o.turnCap,
       });
-      const replayed = hashEvents(replayArtifact(result.artifact));
+      const replayed = hashEvents(replayArtifact(result.artifact, o.content));
       const live = hashEvents(result.events);
       if (replayed !== live)
         throw new DeterminismError(result.artifact, live, replayed);

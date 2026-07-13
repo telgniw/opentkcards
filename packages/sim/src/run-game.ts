@@ -1,19 +1,14 @@
 import {
-  ENGINE_VERSION,
   Game,
   RandomAgent,
+  makeArtifact,
   type Agent,
   type Command,
   type GameConfig,
   type GameEvent,
+  type ReplayArtifact,
   type SubmitResult,
 } from "@opencards/engine";
-
-export interface ReplayArtifact {
-  engineVersion: string;
-  config: GameConfig;
-  commands: Command[];
-}
 
 export interface RunResult {
   events: GameEvent[];
@@ -27,10 +22,7 @@ export interface RunResult {
 
 export class StuckGameError extends Error {
   constructor(readonly artifact: ReplayArtifact, turnCap: number) {
-    super(
-      `game exceeded ${turnCap} turns; replay artifact:\n` +
-        JSON.stringify({ ...artifact, config: { ...artifact.config, content: "<by reference>" } }),
-    );
+    super(`game exceeded ${turnCap} turns; replay artifact:\n` + JSON.stringify(artifact));
     this.name = "StuckGameError";
   }
 }
@@ -60,11 +52,7 @@ export async function runGame(
     ]),
   );
   const commands: Command[] = [];
-  const artifact = (): ReplayArtifact => ({
-    engineVersion: ENGINE_VERSION,
-    config,
-    commands,
-  });
+  const artifact = (): ReplayArtifact => makeArtifact(config, commands);
 
   // count create-time turns once, then increment from each submit's slice
   let turns = game.eventLog.filter((e) => e.t === "turn-started").length;
