@@ -20,6 +20,7 @@ export class RoomRegistry {
   create<T extends RegisteredRoom>(make: (code: string) => T): T {
     if (this.rooms.size >= this.opts.maxRooms) throw new Error("server-full");
     let code = newRoomCode();
+    // retry terminates fast: maxRooms (enforced above) is vastly smaller than the 31^5 code space
     while (this.rooms.has(code)) code = newRoomCode();
     const room = make(code);
     this.rooms.set(code, room);

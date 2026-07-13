@@ -67,6 +67,25 @@ describe("RoomRegistry", () => {
     expect(reg.get(a.code)).toBeUndefined();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("closeAll() survives rooms that re-enter remove() from close()", () => {
+    const reg = new RoomRegistry(opts());
+    const makeReentrant = (code: string) => ({
+      code,
+      closed: false,
+      close() {
+        this.closed = true;
+        reg.remove(code); // the real Room does this via onClose
+      },
+    });
+    const a = reg.create(makeReentrant);
+    const b = reg.create(makeReentrant);
+    expect(() => reg.closeAll()).not.toThrow();
+    expect(a.closed).toBe(true);
+    expect(b.closed).toBe(true);
+    expect(reg.get(a.code)).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 // minimal shape the registry needs: code + close(); the real Room satisfies it
