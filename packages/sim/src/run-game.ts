@@ -1,13 +1,13 @@
 import {
   ENGINE_VERSION,
   Game,
+  RandomAgent,
   type Agent,
   type Command,
   type GameConfig,
   type GameEvent,
   type SubmitResult,
 } from "@opencards/engine";
-import { RandomAgent } from "./random-agent.js";
 
 export interface ReplayArtifact {
   engineVersion: string;

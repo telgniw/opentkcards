@@ -1,4 +1,6 @@
-import type { Agent, AgentAnswer, PlayerView, Question } from "@opencards/engine";
+import type { Agent, AgentAnswer } from "./agent.js";
+import type { PlayerView } from "./view.js";
+import type { Question } from "./questions.js";
 
 // Tiny standalone PRNG so agent randomness never touches game state RNG.
 function mulberry32(seed: number): () => number {
