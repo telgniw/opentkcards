@@ -178,6 +178,11 @@ export function startWsServer(o: WsServerOptions): Promise<WsHandle> {
       close: () => ws.close(),
     };
 
+    // transport-layer faults (oversized frame, bad UTF-8) kill this socket
+    // only; without a listener ws's 'error' event would be an
+    // uncaughtException that takes down the whole process. terminate fires
+    // "close", which already routes room.disconnect and state cleanup.
+    ws.on("error", () => ws.terminate());
     ws.on("pong", () => (st.isAlive = true));
     ws.on("close", () => {
       st.room?.disconnect(conn);

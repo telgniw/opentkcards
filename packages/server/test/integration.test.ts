@@ -206,6 +206,53 @@ describe("server over real sockets", () => {
     expect(c.ws.readyState).toBe(WebSocket.OPEN);
   }, 30_000);
 
+  it("a transport-fault frame kills only that socket, not the process", async () => {
+    // > 16 KiB maxPayload: ws's Receiver emits 'error' on the server socket;
+    // the server must terminate that socket only, never the process
+    const a = new TestClient();
+    await a.connect(url());
+    a.ws.onerror = () => {}; // the terminated socket errors client-side too
+    a.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    a.ws.send("x".repeat(20_000));
+
+    // 4096 < frame < 16384: the app-level cap answers gracefully and closes
+    const mid = new TestClient();
+    await mid.connect(url());
+    mid.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    mid.ws.send("y".repeat(5_000));
+    const err = await mid.next((m) => m.t === "error");
+    expect(err.t === "error" && err.code).toBe("oversized-message");
+
+    // a fresh client proves the process survived and still serves
+    const b = new TestClient();
+    await b.connect(url());
+    b.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    b.send({ t: "create-room", name: "human", seatCount: 4 });
+    const w = await b.next((m) => m.t === "welcome");
+    expect(w.t).toBe("welcome");
+  });
+
+  it("rejects joining your own room; the room stays intact", async () => {
+    const c = new TestClient();
+    await c.connect(url());
+    c.send({ t: "hello", protocolVersion: PROTOCOL_VERSION });
+    c.send({ t: "create-room", name: "human", seatCount: 4 });
+    const w = await c.next((m) => m.t === "welcome");
+    if (w.t !== "welcome") throw new Error("unreachable");
+    c.send({ t: "join-room", code: w.code, name: "human-again" });
+    const err = await c.next((m) => m.t === "error");
+    expect(err.t === "error" && err.code).toBe("wrong-phase");
+
+    // single-membered lobby: the create-join broadcast lists exactly one
+    // player, and the rejected join never broadcast another room-state
+    const rs = await c.next((m) => m.t === "room-state");
+    expect(rs.t === "room-state" && rs.players).toHaveLength(1);
+
+    c.send({ t: "start-game" });
+    const v = await c.next((m) => m.t === "view");
+    expect(v.t).toBe("view");
+  });
+
   it("a throwing room method fails only that socket with internal-error", async () => {
     const { handleMessage } = await import("../src/ws-server.js");
     const sent: ServerMessage[] = [];

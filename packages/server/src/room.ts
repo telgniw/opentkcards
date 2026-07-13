@@ -62,6 +62,8 @@ export class Room {
   ) {}
 
   join(name: string, conn: Connection): { seat: number; token: string } | { error: "room-full" | "wrong-phase" } {
+    if (this.members.some((m) => m.conn === conn))
+      return { error: "wrong-phase" }; // one seat per connection; rejoining your own room is meaningless
     if (this.phase !== "lobby") return { error: "wrong-phase" };
     if (this.members.length >= this.seatCount) return { error: "room-full" };
     const m: Member = { name, token: newToken(), conn, agent: null, playerId: null };
