@@ -52,7 +52,7 @@ export function buildView(
     yourHand: me.hand.map((c) => ({ ...c })),
     drawPileCount: s.draw.length,
     discardPile: s.discard.map((c) => ({ ...c })),
-    turn: s.turn ? { ...s.turn } : null,
+    turn: s.turn ? { active: s.turn.active, phase: s.turn.phase } : null,
     pending: pending
       ? {
           to: pending.to,
