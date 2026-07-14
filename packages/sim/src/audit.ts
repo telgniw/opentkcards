@@ -12,7 +12,9 @@ export interface PlayFate {
   eventIndex: number;
   player: PlayerId;
   defId: string;
-  type: string; // card type from the registry (basic/trick/equipment)
+  // card type from the registry (basic/trick/equipment); for programmatic
+  // report consumers — formatReport does not render it
+  type: string;
   card: number; // instanceId
   targets: PlayerId[];
   exit: { eventIndex: number; zone: string; owner?: PlayerId; reason: string } | null;
@@ -84,11 +86,15 @@ export function auditArtifact(artifact: ReplayArtifact, content: ContentModule[]
         eventIndex: i,
         by: e.from.owner,
         cards: [...e.cards],
+        // defensive: unreachable in normal flow (cards are never destroyed,
+        // so every instanceId appears in some final-state zone)
         defIds: e.cards.map((id) => defOf.get(id) ?? "?"),
       });
     }
   }
 
+  // defense-in-depth: the engine's per-event checkInvariants already
+  // guarantees conservation whenever replayToGame succeeds
   const expected = game.registry.allCards().reduce((n, def) => n + def.copies.length, 0);
   return {
     finished: game.finished,

@@ -1,18 +1,29 @@
 import { readFileSync } from "node:fs";
 import { baseSet, CHARACTER } from "@opencards/base-set";
 import { runBatch } from "./batch.js";
-import { auditArtifact, formatReport } from "./audit.js";
+import { auditArtifact, formatReport, type AuditReport } from "./audit.js";
 
+// exit codes: 0 audit ran and found no stranded cards; 1 audit ran and found
+// defects; 2 usage error; 3 tool failure (unreadable file, bad JSON, version
+// mismatch, diverged replay). finished=false is NOT a defect — truncated
+// artifacts (e.g. from a StuckGameError) audit clean; the report says so.
 if (process.argv[2] === "replay") {
   const file = process.argv[3];
   if (!file) {
     console.error("usage: pnpm sim replay <artifact.json>");
     process.exit(2);
   }
-  const artifact = JSON.parse(readFileSync(file, "utf8"));
-  const report = auditArtifact(artifact, [baseSet]);
+  let report: AuditReport;
+  try {
+    const artifact = JSON.parse(readFileSync(file, "utf8"));
+    report = auditArtifact(artifact, [baseSet]);
+  } catch (e) {
+    console.error(`replay audit failed: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(3);
+  }
   for (const line of formatReport(report)) console.log(line);
-  process.exit(report.finished && report.conservation.ok && report.stranded.length === 0 ? 0 : 1);
+  // conservation stays in the gate as defense-in-depth (see audit.ts)
+  process.exit(report.conservation.ok && report.stranded.length === 0 ? 0 : 1);
 }
 
 const arg = (name: string, dflt: number): number => {

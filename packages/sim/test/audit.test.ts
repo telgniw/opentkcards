@@ -36,5 +36,17 @@ describe("auditArtifact", () => {
     const text = formatReport(report).join("\n");
     expect(text).toContain(`conservation ${report.conservation.counted}/${report.conservation.expected}`);
     expect(text).toContain("finished=true");
+
+    // a truncated artifact (the StuckGameError shape) is an unfinished but
+    // defect-free game: replaying a prefix of a valid game's commands is
+    // always a valid partial game, so it must audit clean (exit-0 semantics)
+    const truncated = {
+      ...result.artifact,
+      commands: result.artifact.commands.slice(0, Math.floor(result.artifact.commands.length / 2)),
+    };
+    const partial = auditArtifact(truncated, [baseSet]);
+    expect(partial.finished).toBe(false);
+    expect(partial.stranded).toEqual([]);
+    expect(partial.conservation.ok).toBe(true);
   });
 });
