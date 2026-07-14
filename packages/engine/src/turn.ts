@@ -95,6 +95,7 @@ export class DiscardToLimitFrame extends Frame {
       to: this.player_,
       kind: "discard-to-limit",
       prompt: "q.discard-to-limit",
+      context: { needed: hand.length - Math.max(0, this.limit) },
       options: hand.map((c) => ({
         id: `discard:${c.instanceId}`,
         label: `card.${c.defId}`,

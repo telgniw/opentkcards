@@ -12,7 +12,7 @@ import type { Game } from "./game.js";
 import type { TriggerContext } from "./ctx.js";
 import type { TriggerBinding } from "./content.js";
 import { Frame } from "./frames.js";
-import type { ChosenAction } from "./questions.js";
+import type { ChosenAction, QuestionContext } from "./questions.js";
 import type { PlayerId } from "./events.js";
 import { makeEffectContext } from "./ctx.js";
 import { player } from "./state.js";
@@ -124,6 +124,29 @@ class TriggerQueueFrame extends Frame {
     );
   }
 
+  // display-only question context for a skill offer, derived from whatever
+  // payload this queue carries; built at ask time so a mutated damage
+  // payload (redirects, reductions) is reported as it currently stands
+  private offerContext(): QuestionContext | undefined {
+    const d = this.data;
+    if (d.damage)
+      return {
+        card: d.damage.card,
+        source: d.damage.source ?? undefined,
+        targets: [d.damage.target],
+        amount: d.damage.amount,
+        via: d.damage.redirected?.by,
+      };
+    if (d.playedCard)
+      return {
+        card: d.playedCard.card,
+        source: d.playedCard.player,
+        targets: [...d.playedCard.targets],
+      };
+    if (d.dying) return { targets: [d.dying.player] };
+    return undefined;
+  }
+
   proceed(g: Game, answer?: ChosenAction): void {
     if (answer && answer.type === "choose") {
       const item = this.queue[this.idx]!;
@@ -178,6 +201,7 @@ class TriggerQueueFrame extends Frame {
         to: item.owner,
         kind: "skill-offer",
         prompt: `skill.${item.skillId}.offer`,
+        context: this.offerContext(),
         options: [
           { id: "yes", label: "opt.yes", action: { type: "choose", value: "yes" } },
           // literal id "no" is load-bearing: the server's PassPreferringAgent keys its disconnect-decline on it; renaming would silently degrade the fallback to a random pick on offers

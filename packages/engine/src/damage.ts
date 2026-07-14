@@ -85,7 +85,15 @@ export class DamageFrame extends Frame {
         // 0, so depth below zero lives here, not in state)
         const deficit = this.damage.amount - preHp + 1;
         if (g.registry.hasRescueCards())
-          g._push(new RescueFrame(t.id, deficit, this.damage.source));
+          g._push(
+            new RescueFrame(
+              t.id,
+              deficit,
+              this.damage.source,
+              this.damage.card,
+              this.damage.redirected?.by,
+            ),
+          );
         else handleDeath(g, t.id, this.damage.source);
       }
       return;
@@ -108,6 +116,8 @@ export class RescueFrame extends Frame {
     private dying: PlayerId,
     private deficit: number,
     private killer: PlayerId | null,
+    private card?: CardInstance,
+    private via?: PlayerId,
   ) {
     super();
   }
@@ -157,6 +167,13 @@ export class RescueFrame extends Frame {
         to: responder,
         kind: "rescue-window",
         prompt: "q.rescue-dying",
+        context: {
+          card: this.card,
+          source: this.killer ?? undefined,
+          targets: [this.dying],
+          needed: this.deficit,
+          via: this.via,
+        },
         options: [
           ...cards.map((c) => ({
             id: `respond:${c.instanceId}`,
