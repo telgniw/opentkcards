@@ -4,7 +4,7 @@
 //   pending.json  - current question + rendered board, null-ed when answered
 //   game.log      - append-only narration for context
 //   answer.txt    - the agent writes "<questionId> <optionNumber(1-based)>"
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   PROTOCOL_VERSION,
@@ -32,6 +32,7 @@ export interface BridgeHandle {
 
 export function startBridge(opts: BridgeOptions): BridgeHandle {
   const F = (f: string) => join(opts.dir, f);
+  mkdirSync(opts.dir, { recursive: true });
   // startup hygiene: question ids restart per game (q1, q2, ...), so a
   // leftover answer.txt from an earlier run in this dir could name a fresh
   // question by coincidence — treat whatever it already holds as consumed.

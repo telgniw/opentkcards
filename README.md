@@ -33,7 +33,7 @@ the final name.
 | `packages/sim`             | Seeded self-play test harness               |
 | `packages/base-set`        | Base card set, characters, hidden-role mode |
 | `packages/server`          | WebSocket game server                       |
-| `packages/terminal-client` | Throwaway terminal debug client             |
+| `packages/terminal-client` | Terminal debug client and agent bridge      |
 
 ## Clean-room policy
 

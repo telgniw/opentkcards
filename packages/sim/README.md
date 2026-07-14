@@ -23,6 +23,10 @@ game-ending card remaining in the resolution zone is reported as
 informational, not a failure, and an unfinished (truncated) artifact
 audits normally with finished=false in the report.
 
+The game server persists every finished game as a replay artifact under
+its `--replays` directory (see `packages/server`); bridge and terminal
+playtests produce them there.
+
 Exit codes: 0 audit ran and found no defects; 1 defects found (stranded
 cards or a conservation violation); 2 usage error; 3 tool failure
 (unreadable file, bad JSON, version mismatch, diverged replay).

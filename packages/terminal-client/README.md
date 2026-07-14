@@ -20,9 +20,11 @@ Questions render as numbered options; answer by typing the number.
     pnpm --filter @opencards/terminal-client bridge -- --join CODE --dir /tmp/seat
 
 Holds a protocol seat and mirrors it to files so an external process (an
-LLM, a script) can play. pending.json holds the current question with its
-structured context and a rendered board; game.log narrates the game with
-the same renderer the interactive client uses; answers are read from
-answer.txt as `<questionId> <optionNumber>`. Single-option questions are
-submitted automatically. Flags: `--create N` instead of `--join CODE`,
-`--url ws://...` (default 127.0.0.1:8080), `--name X`.
+LLM, a script) can play. `pending.json` holds the current question with
+its structured context and a rendered board; `game.log` narrates the
+game with the same renderer the interactive client uses; answers are
+read from `answer.txt` as `<questionId> <optionNumber>`. Single-option
+questions are submitted automatically. Flags: `--create N` instead of
+`--join CODE`, `--url ws://...` (default 127.0.0.1:8080), `--dir`
+(default current directory, created if missing), `--name X` (default
+claude).

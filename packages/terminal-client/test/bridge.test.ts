@@ -46,6 +46,13 @@ afterEach(async () => {
   await server.close();
 });
 
+it("creates its --dir when it does not exist", () => {
+  const nested = join(dir, "nested", "seat");
+  handle = startBridge({ url: `ws://127.0.0.1:${server.port}`, dir: nested, name: "bridge", join: "XXXX", onExit: () => {} });
+  // startBridge truncates game.log synchronously, so the dir must exist now
+  expect(existsSync(join(nested, "game.log"))).toBe(true);
+});
+
 it("joins a room, mirrors a question to files, and forwards a written answer", async () => {
   const url = `ws://127.0.0.1:${server.port}`;
   const host = new HostClient();
