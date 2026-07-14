@@ -37,6 +37,18 @@ describe("negate chain", () => {
     q = s.q(); // nested window: subject is p2's negate, already discarded
     expect(q.context?.card?.defId).toBe(CARD.trickNegate);
     expect(q.context?.source).toBe("p2");
+    s.pass("p1");
+    s.pass("p2");
+    s.respond("p3", CARD.trickNegate);
+    q = s.q(); // depth 2: subject is p3's negate over p2's negate
+    expect(q.context?.card?.defId).toBe(CARD.trickNegate);
+    expect(q.context?.source).toBe("p3");
+    s.pass("p1");
+    s.pass("p2");
+    s.pass("p3");
+    // two negates played = even count = the trick restores: p3's negate
+    // cancels p2's, so draw-two resolves and p1 draws 2
+    expect(s.hand("p1")).toHaveLength(2);
   });
 });
 
