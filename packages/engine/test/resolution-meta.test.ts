@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyEvent, initialState } from "../src/state.js";
 import { seedRng } from "../src/rng.js";
 import type { CardInstance } from "../src/events.js";
+import { buildView } from "../src/view.js";
 
 const card = (instanceId: number): CardInstance => ({
   instanceId,
@@ -49,5 +50,33 @@ describe("resolutionMeta", () => {
     applyEvent(s, { t: "card-played", player: "a", card: 1, defId: "x-card", targets });
     targets.push("a");
     expect(s.resolutionMeta[1]!.targets).toEqual(["b"]);
+  });
+});
+
+describe("PlayerView.resolution", () => {
+  it("exposes attributed resolution entries in zone order", () => {
+    const s = freshState();
+    playCardOne(s);
+    const v = buildView(s, "b", null);
+    expect(v.resolution).toEqual([
+      { card: card(1), playedBy: "a", targets: ["b"] },
+    ]);
+  });
+
+  it("clones: mutating the view cannot touch state", () => {
+    const s = freshState();
+    playCardOne(s);
+    const v = buildView(s, "a", null);
+    v.resolution[0]!.targets.push("a");
+    v.resolution[0]!.card.rank = 13;
+    expect(s.resolutionMeta[1]!.targets).toEqual(["b"]);
+    expect(s.resolution[0]!.rank).toBe(5);
+  });
+
+  it("meta-less resolution cards read as engine-moved (playedBy null)", () => {
+    const s = freshState();
+    applyEvent(s, { t: "cards-moved", cards: [2], from: { zone: "draw" }, to: { zone: "resolution" }, reason: "judgment" });
+    const v = buildView(s, "a", null);
+    expect(v.resolution).toEqual([{ card: card(2), playedBy: null, targets: [] }]);
   });
 });

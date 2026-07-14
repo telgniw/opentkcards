@@ -38,7 +38,7 @@ export type {
 export type { CommandError, CommandErrorCode, ContentPhase } from "./errors.js";
 export { ContentError } from "./errors.js";
 export type { TimingPoint } from "./triggers.js";
-export type { PlayerView, SeatView } from "./view.js";
+export type { PlayerView, ResolvingCardView, SeatView } from "./view.js";
 export type { Agent, AgentAnswer } from "./agent.js";
 export { RandomAgent } from "./random-agent.js";
 export type { RulesQuery } from "./query.js";

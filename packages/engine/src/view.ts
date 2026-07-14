@@ -15,10 +15,19 @@ export interface SeatView {
   role: string | null; // own role, or revealed roles; null when hidden
 }
 
+export interface ResolvingCardView {
+  card: CardInstance;
+  // null: the card entered resolution without a play (engine-moved; e.g. a
+  // future delayed-trick judgment flip) — today every entry has attribution
+  playedBy: PlayerId | null;
+  targets: PlayerId[];
+}
+
 export interface PlayerView {
   you: PlayerId;
   seats: SeatView[];
   yourHand: CardInstance[];
+  resolution: ResolvingCardView[];
   drawPileCount: number;
   discardPile: CardInstance[];
   turn: { active: PlayerId; phase: string } | null;
@@ -50,6 +59,14 @@ export function buildView(
         p.id === you || (p.role?.revealed ?? false) ? p.role?.id ?? null : null,
     })),
     yourHand: me.hand.map((c) => ({ ...c })),
+    resolution: s.resolution.map((c) => {
+      const meta = s.resolutionMeta[c.instanceId];
+      return {
+        card: { ...c },
+        playedBy: meta?.playedBy ?? null,
+        targets: meta ? [...meta.targets] : [],
+      };
+    }),
     drawPileCount: s.draw.length,
     discardPile: s.discard.map((c) => ({ ...c })),
     // explicit, not { ...s.turn }: spread would alias the live playPhaseUses/
