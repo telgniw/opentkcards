@@ -71,6 +71,27 @@ describe("Room game", () => {
     expect(files[0]).toContain(hashEvents(events)); // filename hash matches replay
   });
 
+  it("views carry resolution entries and contextful response-window questions", async () => {
+    const room = new Room("AAAAA", 4, testRoomOptions(dir()));
+    const host = new FakeConnection();
+    room.join("host", host);
+    room.startGame(host);
+    // fully seeded (testRoomOptions + autoplay seed 1), so deterministic:
+    // this seed exercises both assertions below
+    await autoplay(room, host, 1);
+    await room.done;
+    expect(room.phase).toBe("finished");
+    const views = host.sent.flatMap((m) => (m.t === "view" ? [m.view] : []));
+    expect(views.some((v) => v.resolution.length > 0)).toBe(true);
+    expect(
+      views.some(
+        (v) =>
+          v.pending?.question?.kind === "response-window" &&
+          v.pending.question.context?.card !== undefined,
+      ),
+    ).toBe(true);
+  });
+
   it("seat shuffle: the host is not always seat-0 (the revealed leader)", () => {
     const seats: number[] = [];
     for (let seed = 0; seed < 12; seed++) {
