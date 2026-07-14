@@ -4,6 +4,7 @@ import {
   hashEvents,
   makeArtifact,
   replayArtifact,
+  replayToGame,
   ReplayDivergedError,
   ReplayVersionError,
 } from "../src/replay.js";
@@ -69,5 +70,37 @@ describe("replay artifacts", () => {
     corrupted[0] = { ...corrupted[0]!, optionId: "no-such-option" };
     const artifact = makeArtifact(CONFIG, corrupted);
     expect(() => replayArtifact(artifact, [fixtures])).toThrow(ReplayDivergedError);
+  });
+
+  it("replayToGame returns the finished game behind replayArtifact", async () => {
+    const config = {
+      content: [fixtures],
+      mode: "fx-mode",
+      players: [
+        { id: "a", character: "fx-vanilla" },
+        { id: "b", character: "fx-bear" },
+      ],
+      seed: 7,
+    };
+    const game = Game.create(config);
+    const agents = new Map([
+      ["a", new RandomAgent(1)],
+      ["b", new RandomAgent(2)],
+    ]);
+    const commands: Command[] = [];
+    for (let i = 0; i < 5000 && !game.finished && game.pending; i++) {
+      const q = game.pending;
+      const view = game.viewFor(q.to);
+      const a = await agents.get(q.to)!.decide(view, view.pending!.question!);
+      const cmd: Command = { player: q.to, questionId: a.questionId, optionId: a.optionId };
+      if (!game.submit(cmd).ok) throw new Error("agent picked illegal option");
+      commands.push(cmd);
+    }
+    expect(game.finished).toBe(true);
+    const artifact = makeArtifact(config, commands);
+    const replayed = replayToGame(artifact, [fixtures]);
+    expect(replayed.finished).toBe(true);
+    expect(replayed.eventLog).toEqual(game.eventLog);
+    expect(replayed.state.winners).toEqual([...game.winners]);
   });
 });

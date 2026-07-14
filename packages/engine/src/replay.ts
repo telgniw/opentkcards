@@ -42,7 +42,10 @@ export class ReplayDivergedError extends Error {
   }
 }
 
-export function replayArtifact(a: ReplayArtifact, content: ContentModule[]): GameEvent[] {
+// Version-gated replay that hands back the whole Game (state, registry,
+// event log) — the seam analysis tools build on. replayArtifact remains the
+// events-only convenience wrapper.
+export function replayToGame(a: ReplayArtifact, content: ContentModule[]): Game {
   if (a.engineVersion !== ENGINE_VERSION)
     throw new ReplayVersionError(
       `artifact engine ${a.engineVersion}, running ${ENGINE_VERSION}`,
@@ -59,7 +62,11 @@ export function replayArtifact(a: ReplayArtifact, content: ContentModule[]): Gam
     const r = game.submit(cmd);
     if (!r.ok) throw new ReplayDivergedError(a, r.error.code);
   }
-  return [...game.eventLog];
+  return game;
+}
+
+export function replayArtifact(a: ReplayArtifact, content: ContentModule[]): GameEvent[] {
+  return [...replayToGame(a, content).eventLog];
 }
 
 // FNV-1a over JSON lines; stable, dependency-free

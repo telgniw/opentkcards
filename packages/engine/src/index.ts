@@ -48,6 +48,7 @@ export {
   hashEvents,
   makeArtifact,
   replayArtifact,
+  replayToGame,
   ReplayDivergedError,
   ReplayVersionError,
   type ContentDescriptor,
