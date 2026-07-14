@@ -1,9 +1,24 @@
-import type { PlayerView } from "@opencards/server";
+import type { CardInstance, PlayerView, QuestionContext, QuestionOption } from "@opencards/server";
+
+export const cardLabel = (c: CardInstance): string => `${c.defId}#${c.instanceId}(${c.suit}${c.rank})`;
+
+const cardRef = (v: PlayerView, id: number): string => {
+  const c = v.yourHand.find((h) => h.instanceId === id);
+  return c ? cardLabel(c) : `#${id}`;
+};
+
+export function renderResolution(v: PlayerView): string[] {
+  return v.resolution.map((r, i) => {
+    const tgt = r.targets.length ? ` -> ${r.targets.join(",")}` : "";
+    return `${"  ".repeat(i)}resolving: ${cardLabel(r.card)} by ${r.playedBy ?? "?"}${tgt}`;
+  });
+}
 
 export function renderView(v: PlayerView, names?: Map<number, string>): string {
   const lines: string[] = [];
   const turn = v.turn ? `turn: ${v.turn.active} / ${v.turn.phase}` : "no turn";
   lines.push(`--- ${turn} | draw pile ${v.drawPileCount} ---`);
+  lines.push(...renderResolution(v));
   for (const s of v.seats) {
     const you = s.player === v.you ? "*" : " ";
     const role = s.role ?? "?";
@@ -20,28 +35,43 @@ export function renderView(v: PlayerView, names?: Map<number, string>): string {
   return lines.join("\n");
 }
 
+// one line naming what a question is about; null when there is no context
+export function describeContext(c: QuestionContext | undefined): string | null {
+  if (!c) return null;
+  const parts: string[] = [];
+  if (c.card) {
+    let s = cardLabel(c.card);
+    if (c.source) s += ` by ${c.source}`;
+    if (c.targets?.length) s += ` -> ${c.targets.join(",")}`;
+    parts.push(s);
+  } else {
+    if (c.source) parts.push(`by ${c.source}`);
+    if (c.targets?.length) parts.push(`-> ${c.targets.join(",")}`);
+  }
+  if (c.via) parts.push(`via ${c.via}`);
+  if (c.needed !== undefined) parts.push(`need ${c.needed}`);
+  if (c.amount !== undefined) parts.push(`damage ${c.amount}`);
+  return parts.length ? `  about: ${parts.join(" | ")}` : null;
+}
+
+// options reference cards by instance id; show the physical card (suit and
+// rank matter: black-guard armor, heart fodder for damage-redirect, ...)
+export function describeOption(v: PlayerView, a: QuestionOption["action"]): string {
+  return a.type === "play-card"
+    ? `play ${cardRef(v, a.card)}${a.targets.length ? " -> " + a.targets.join(",") : ""}`
+    : a.type === "respond-card"
+      ? `respond ${cardRef(v, a.card)}`
+      : a.type === "choose"
+        ? `choose ${a.value}`
+        : "pass";
+}
+
 export function renderQuestion(v: PlayerView): string | null {
   const q = v.pending?.question;
   if (!q) return null;
-  // options reference cards by instance id; show the physical card (suit and
-  // rank matter: black-guard armor, heart fodder for damage-redirect, ...)
-  const cardRef = (id: number) => {
-    const c = v.yourHand.find((h) => h.instanceId === id);
-    return c ? `${c.defId}(${c.suit}${c.rank})` : `#${id}`;
-  };
+  const about = describeContext(q.context);
   const opts = q.options
-    .map((o, i) => {
-      const a = o.action;
-      const detail =
-        a.type === "play-card"
-          ? `play ${cardRef(a.card)}${a.targets.length ? " -> " + a.targets.join(",") : ""}`
-          : a.type === "respond-card"
-            ? `respond ${cardRef(a.card)}`
-            : a.type === "choose"
-              ? `choose ${a.value}`
-              : "pass";
-      return `  [${i + 1}] ${o.label} (${detail})`;
-    })
+    .map((o, i) => `  [${i + 1}] ${o.label} (${describeOption(v, o.action)})`)
     .join("\n");
-  return `${q.prompt} (${q.kind})\n${opts}`;
+  return `${q.prompt} (${q.kind})\n${about ? about + "\n" : ""}${opts}`;
 }
