@@ -1,4 +1,10 @@
-import type { CardDef, CardInstance, EffectContext, PlayerId } from "@opencards/engine";
+import type {
+  CardDef,
+  CardInstance,
+  EffectContext,
+  PlayerId,
+  QuestionContext,
+} from "@opencards/engine";
 import { CARD, SKILL } from "./ids.js";
 import { COPIES } from "./deck.js";
 import { ctxHasSkill, queryHasSkill } from "./characters.js";
@@ -6,16 +12,26 @@ import { ctxHasSkill, queryHasSkill } from "./characters.js";
 // Negation guard: each played trick-negate swaps resolve/negated and opens a
 // window over the negation itself. Odd count voids, even restores. Stack
 // depth grows with chain length (engine cap 64 bounds cancel wars).
-export function negatable(ctx: EffectContext, effect: () => void): void {
-  contested(ctx, effect, () => {});
+// subject: display-only context for the window — the card being contested;
+// the nested window's subject is the negate just played (already in the
+// discard pile, which is why the engine cannot derive it).
+export function negatable(ctx: EffectContext, subject: QuestionContext, effect: () => void): void {
+  contested(ctx, subject, effect, () => {});
 }
 
-export function contested(ctx: EffectContext, resolve: () => void, negated: () => void): void {
+export function contested(
+  ctx: EffectContext,
+  subject: QuestionContext,
+  resolve: () => void,
+  negated: () => void,
+): void {
   ctx.openResponseWindow({
     responders: ctx.alivePlayers(),
     accept: (c) => c.defId === CARD.trickNegate,
     prompt: "q.respond-negate",
-    onPlayed: () => contested(ctx, negated, resolve),
+    context: subject,
+    onPlayed: (by, cards) =>
+      contested(ctx, { card: { ...cards[0]! }, source: by }, negated, resolve),
     onAllDeclined: resolve,
   });
 }
@@ -34,16 +50,22 @@ function pickTargetCard(
     ...equipment.map((c) => ({ id: `equip:${c.instanceId}`, label: `card.${c.defId}` })),
   ];
   if (choices.length === 0) return; // nothing to take: clean no-op
-  ctx.chooseOption(ctx.self, "q.pick-zone", choices, (id) => {
-    if (id === "hand") {
-      const card = ctx.randomHandCard(target);
-      if (card) cb(card, { zone: "hand", owner: target });
-      return;
-    }
-    const instanceId = Number(id.slice("equip:".length));
-    const card = ctx.equipmentOf(target).find((c) => c.instanceId === instanceId);
-    if (card) cb(card, { zone: "equipment", owner: target });
-  });
+  ctx.chooseOption(
+    ctx.self,
+    "q.pick-zone",
+    choices,
+    (id) => {
+      if (id === "hand") {
+        const card = ctx.randomHandCard(target);
+        if (card) cb(card, { zone: "hand", owner: target });
+        return;
+      }
+      const instanceId = Number(id.slice("equip:".length));
+      const card = ctx.equipmentOf(target).find((c) => c.instanceId === instanceId);
+      if (card) cb(card, { zone: "equipment", owner: target });
+    },
+    { source: ctx.self, targets: [target] },
+  );
 }
 
 // Alternating attack exchange. current must play (double demand when the
@@ -59,6 +81,7 @@ function duelRound(
     accept: (c) => c.defId === CARD.attack,
     count: ctxHasSkill(ctx, other, SKILL.doubleResponse) ? 2 : 1,
     prompt: "q.duel-attack",
+    context: { card: duelCard, source: other, targets: [current] },
     onPlayed: () => duelRound(ctx, duelCard, other, current),
     onAllDeclined: () => ctx.dealDamage(current, 1, { source: other, card: duelCard }),
   });
@@ -78,11 +101,13 @@ function sweep(
   const proceedRest = () => sweep(ctx, card, rest, respondWith);
   contested(
     ctx,
+    { card, source: ctx.self, targets: [target] },
     () =>
       ctx.openResponseWindow({
         responders: [target],
         accept: (c) => c.defId === respondWith,
         prompt: `q.respond-${respondWith}`,
+        context: { card, source: ctx.self, targets: [target] },
         onPlayed: proceedRest,
         onAllDeclined: () => {
           // continuation first: the DamageFrame then lands on top (LIFO) and
@@ -120,17 +145,18 @@ export const tricks: CardDef[] = [
     type: "trick",
     copies: COPIES[CARD.drawTwo]!,
     targets: { count: 0 },
-    resolve: (ctx) => negatable(ctx, () => ctx.draw(ctx.self, 2)),
+    resolve: (ctx, _t, card) =>
+      negatable(ctx, { card, source: ctx.self }, () => ctx.draw(ctx.self, 2)),
   },
   {
     id: CARD.forcedDiscard,
     type: "trick",
     copies: COPIES[CARD.forcedDiscard]!,
     targets: { count: 1 },
-    resolve: (ctx, targets) =>
-      negatable(ctx, () =>
-        pickTargetCard(ctx, targets[0]!, (card, from) =>
-          ctx.moveCards([card.instanceId], from, { zone: "discard" }, "forced-discard"),
+    resolve: (ctx, targets, card) =>
+      negatable(ctx, { card, source: ctx.self, targets: [...targets] }, () =>
+        pickTargetCard(ctx, targets[0]!, (c, from) =>
+          ctx.moveCards([c.instanceId], from, { zone: "discard" }, "forced-discard"),
         ),
       ),
   },
@@ -144,10 +170,10 @@ export const tricks: CardDef[] = [
         queryHasSkill(q, source, SKILL.unlimitedTrickRange) ||
         q.distance(source, cand) <= 1,
     },
-    resolve: (ctx, targets) =>
-      negatable(ctx, () =>
-        pickTargetCard(ctx, targets[0]!, (card, from) =>
-          ctx.moveCards([card.instanceId], from, { zone: "hand", owner: ctx.self }, "theft"),
+    resolve: (ctx, targets, card) =>
+      negatable(ctx, { card, source: ctx.self, targets: [...targets] }, () =>
+        pickTargetCard(ctx, targets[0]!, (c, from) =>
+          ctx.moveCards([c.instanceId], from, { zone: "hand", owner: ctx.self }, "theft"),
         ),
       ),
   },
@@ -157,7 +183,9 @@ export const tricks: CardDef[] = [
     copies: COPIES[CARD.duel]!,
     targets: { count: 1 },
     resolve: (ctx, targets, card) =>
-      negatable(ctx, () => duelRound(ctx, card, targets[0]!, ctx.self)),
+      negatable(ctx, { card, source: ctx.self, targets: [...targets] }, () =>
+        duelRound(ctx, card, targets[0]!, ctx.self),
+      ),
   },
   {
     id: CARD.massAttackMelee,

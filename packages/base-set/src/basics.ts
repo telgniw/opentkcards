@@ -24,6 +24,7 @@ export const basics: CardDef[] = [
         accept: (c) => c.defId === CARD.dodge,
         count: ctxHasSkill(ctx, ctx.self, SKILL.doubleResponse) ? 2 : 1,
         prompt: "q.respond-dodge",
+        context: { card, source: ctx.self, targets: [target] },
         onPlayed: () => {},
         onAllDeclined: () => ctx.dealDamage(target, 1, { card }),
       });

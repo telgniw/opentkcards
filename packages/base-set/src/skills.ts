@@ -51,17 +51,23 @@ export const skills: SkillDef[] = [
             ...(hand.length > 0 ? [{ id: "hand", label: "zone.hand" }] : []),
             ...equipment.map((c) => ({ id: `equip:${c.instanceId}`, label: `card.${c.defId}` })),
           ];
-          ctx.chooseOption(ctx.owner, "q.pick-zone", choices, (id) => {
-            if (id === "hand") {
-              const card = ctx.randomHandCard(source);
-              if (card)
-                ctx.moveCards([card.instanceId], { zone: "hand", owner: source }, { zone: "hand", owner: ctx.owner }, "claim-source-card");
-              return;
-            }
-            const instanceId = Number(id.slice("equip:".length));
-            if (ctx.equipmentOf(source).some((c) => c.instanceId === instanceId))
-              ctx.moveCards([instanceId], { zone: "equipment", owner: source }, { zone: "hand", owner: ctx.owner }, "claim-source-card");
-          });
+          ctx.chooseOption(
+            ctx.owner,
+            "q.pick-zone",
+            choices,
+            (id) => {
+              if (id === "hand") {
+                const card = ctx.randomHandCard(source);
+                if (card)
+                  ctx.moveCards([card.instanceId], { zone: "hand", owner: source }, { zone: "hand", owner: ctx.owner }, "claim-source-card");
+                return;
+              }
+              const instanceId = Number(id.slice("equip:".length));
+              if (ctx.equipmentOf(source).some((c) => c.instanceId === instanceId))
+                ctx.moveCards([instanceId], { zone: "equipment", owner: source }, { zone: "hand", owner: ctx.owner }, "claim-source-card");
+            },
+            { source: ctx.owner, targets: [source] },
+          );
         },
       },
     ],
@@ -120,7 +126,19 @@ export const skills: SkillDef[] = [
                   ctx.damage!.target = target;
                   ctx.damage!.redirected = { by: ctx.owner };
                 },
+                {
+                  card: ctx.damage!.card,
+                  source: ctx.damage!.source ?? undefined,
+                  targets: [ctx.owner],
+                  amount: ctx.damage!.amount,
+                },
               );
+            },
+            {
+              card: ctx.damage!.card,
+              source: ctx.damage!.source ?? undefined,
+              targets: [ctx.owner],
+              amount: ctx.damage!.amount,
             },
           );
         },
