@@ -1,5 +1,19 @@
+import { readFileSync } from "node:fs";
 import { baseSet, CHARACTER } from "@opencards/base-set";
 import { runBatch } from "./batch.js";
+import { auditArtifact, formatReport } from "./audit.js";
+
+if (process.argv[2] === "replay") {
+  const file = process.argv[3];
+  if (!file) {
+    console.error("usage: pnpm sim replay <artifact.json>");
+    process.exit(2);
+  }
+  const artifact = JSON.parse(readFileSync(file, "utf8"));
+  const report = auditArtifact(artifact, [baseSet]);
+  for (const line of formatReport(report)) console.log(line);
+  process.exit(report.finished && report.conservation.ok && report.stranded.length === 0 ? 0 : 1);
+}
 
 const arg = (name: string, dflt: number): number => {
   const i = process.argv.indexOf(`--${name}`);
