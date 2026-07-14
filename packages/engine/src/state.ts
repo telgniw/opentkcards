@@ -29,6 +29,9 @@ export interface GameState {
   draw: CardInstance[];
   discard: CardInstance[];
   resolution: CardInstance[];
+  // attribution for cards in the resolution zone, derived from card-played
+  // events; keyed by instanceId, dropped when the card leaves the zone
+  resolutionMeta: Record<number, { playedBy: PlayerId; targets: PlayerId[] }>;
   turn: TurnState | null;
   rng: RngState;
   finished: boolean;
@@ -61,6 +64,7 @@ export function initialState(cfg: InitialStateConfig): GameState {
     draw: [...cfg.draw],
     discard: [],
     resolution: [],
+    resolutionMeta: {},
     turn: null,
     rng: cfg.rng,
     finished: false,
@@ -122,6 +126,8 @@ export function applyEvent(s: GameState, e: GameEvent): void {
         const i = from.findIndex((c) => c.instanceId === id);
         to.push(from.splice(i, 1)[0]!);
       }
+      if (e.from.zone === "resolution")
+        for (const id of e.cards) delete s.resolutionMeta[id];
       break;
     }
     case "hp-changed": {
@@ -165,6 +171,9 @@ export function applyEvent(s: GameState, e: GameEvent): void {
       s.winners = e.winners;
       break;
     case "card-played":
+      // attribution for the resolution zone: the card moved into resolution
+      // one event earlier (cards-moved reason "play")
+      s.resolutionMeta[e.card] = { playedBy: e.player, targets: [...e.targets] };
       // proactive plays only count toward the active player's own turn
       if (s.turn && s.turn.phase === "play" && e.player === s.turn.active) {
         s.turn.playPhaseUses[e.defId] = (s.turn.playPhaseUses[e.defId] ?? 0) + 1;
