@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeReplay, type StoredReplay } from "../src/replay-store.js";
-import type { GameEvent } from "@opencards/engine";
+import { ENGINE_VERSION, type GameEvent } from "@opencards/engine";
 
 const artifact = {
-  engineVersion: "0.0.3",
+  engineVersion: ENGINE_VERSION,
   content: [{ id: "base-set", version: "0.0.2" }],
   config: { mode: "hidden-roles", players: [], seed: 1 },
   commands: [],

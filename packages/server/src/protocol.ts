@@ -1,6 +1,6 @@
 import type { CommandErrorCode, PlayerView } from "@opencards/engine";
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export type ClientMessage =
   | { t: "hello"; protocolVersion: number }
@@ -53,7 +53,14 @@ export type ParseResult =
 
 // clients depend only on @opencards/server: the view/question types they
 // render are part of the protocol surface, re-exported here
-export type { PlayerView, Question, QuestionOption } from "@opencards/engine";
+export type {
+  CardInstance,
+  PlayerView,
+  Question,
+  QuestionContext,
+  QuestionOption,
+  ResolvingCardView,
+} from "@opencards/engine";
 
 // Non-empty, length-capped string; the default 128 cap assumes engine
 // question/option ids stay short.

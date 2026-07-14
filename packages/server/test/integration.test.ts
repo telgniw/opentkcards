@@ -114,15 +114,19 @@ describe("server over real sockets", () => {
     c.send({ t: "start-game" });
     const rng = new RandomAgent(99);
     let answered = "";
+    let sawWindowContext = false;
     for (let i = 0; i < 3000; i++) {
       const v = await c.next((m) => m.t === "view");
       if (v.t !== "view") throw new Error("unreachable");
+      expect(Array.isArray(v.view.resolution)).toBe(true);
       if (v.view.finished) {
         expect(v.view.winners.length).toBeGreaterThan(0);
         expect(readdirSync(dir)).toHaveLength(1);
+        expect(sawWindowContext).toBe(true);
         return;
       }
       const q = v.view.pending?.question;
+      if (q?.kind === "response-window" && q.context?.card !== undefined) sawWindowContext = true;
       if (q && q.id !== answered) {
         answered = q.id;
         const a = await rng.decide(v.view, q);
