@@ -32,6 +32,12 @@ export interface BridgeHandle {
 
 export function startBridge(opts: BridgeOptions): BridgeHandle {
   const F = (f: string) => join(opts.dir, f);
+  // startup hygiene: question ids restart per game (q1, q2, ...), so a
+  // leftover answer.txt from an earlier run in this dir could name a fresh
+  // question by coincidence — treat whatever it already holds as consumed.
+  // game.log is truncated so the reading agent only sees this game's story.
+  let lastAnswerRaw = existsSync(F("answer.txt")) ? readFileSync(F("answer.txt"), "utf8").trim() : "";
+  writeFileSync(F("game.log"), "");
   const log = (line: string) => {
     appendFileSync(F("game.log"), line + "\n");
     console.log(line);
@@ -42,7 +48,8 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
   const narrator = new Narrator();
 
   let currentQ: Question | null = null;
-  let lastAnswerRaw = "";
+  let lastView: PlayerView | null = null;
+  let autoAnswered = ""; // last auto-submitted single-option question id
   let closed = false;
 
   const writePending = (v: PlayerView | null) => {
@@ -74,6 +81,12 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
     if (closed) return;
     closed = true;
     clearInterval(timer);
+    try {
+      // never leave a live-looking question behind, whatever the exit path
+      writeFileSync(F("pending.json"), "null\n");
+    } catch {
+      /* dir removed under us; nothing to clear */
+    }
     try {
       ws.close();
     } catch {
@@ -107,24 +120,46 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
         for (const line of renderView(m.view).split("\n")) log(line);
         if (m.view.finished) {
           log(`GAME OVER winners=${m.view.winners.join(",")}`);
-          writePending(null);
-          finish(0);
+          finish(0); // finish() nulls pending.json
           return;
         }
-        writePending(m.view);
+        lastView = m.view;
         const q = m.view.pending?.question;
-        if (q) {
-          const about = describeContext(q.context);
-          log(`QUESTION ${q.id} ${q.kind}${about ? ` |${about.replace("  about:", "")}` : ""}`);
-          q.options.forEach((o, i) => log(`  [${i + 1}] ${o.label} (${describeOption(m.view, o.action)})`));
-        } else if (m.view.pending) {
-          log(`WAITING on ${m.view.pending.to}`);
+        if (!q) {
+          writePending(m.view);
+          if (m.view.pending) log(`WAITING on ${m.view.pending.to}`);
+          break;
         }
+        const about = describeContext(q.context);
+        log(`QUESTION ${q.id} ${q.kind}${about ? ` |${about.replace("  about:", "")}` : ""}`);
+        q.options.forEach((o, i) => log(`  [${i + 1}] ${o.label} (${describeOption(m.view, o.action)})`));
+        if (q.options.length === 1) {
+          // a single option is no decision (pass-only windows, forced picks):
+          // answer here instead of costing the agent a round-trip. The guard
+          // stops re-broadcast views of the same question answering twice.
+          if (q.id !== autoAnswered) {
+            autoAnswered = q.id;
+            log(`(auto: only option, submitted ${q.options[0]!.label})`);
+            send({ t: "answer", questionId: q.id, optionId: q.options[0]!.id });
+          }
+          currentQ = null;
+          writeFileSync(F("pending.json"), "null\n");
+          break;
+        }
+        writePending(m.view);
         break;
       }
       case "error":
         log(`ERROR [${m.code}] ${m.message}`);
-        if (m.code === "room-crashed" || m.code === "protocol-mismatch" || m.code === "unknown-room") finish(1);
+        if (m.code === "room-crashed" || m.code === "protocol-mismatch" || m.code === "unknown-room") {
+          finish(1);
+        } else {
+          // a rejected answer did not advance the game, so the last view's
+          // pending question is still live: re-mirror it so the seat cannot
+          // hang. lastAnswerRaw still holds the rejected line, so the agent
+          // must write a fresh one.
+          writePending(lastView);
+        }
         break;
       case "superseded":
         log("SUPERSEDED");
@@ -136,6 +171,12 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
     if (!closed) {
       log("CONNECTION CLOSED");
       finish(0);
+    }
+  };
+  ws.onerror = () => {
+    if (!closed) {
+      log("CONNECTION ERROR");
+      finish(1); // a failed connect must not exit 0
     }
   };
 

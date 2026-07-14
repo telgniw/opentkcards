@@ -54,7 +54,13 @@ it("joins a room, mirrors a question to files, and forwards a written answer", a
   host.send({ t: "create-room", name: "host", seatCount: 4 });
   while (!host.welcome) await sleep(20);
 
+  // leftovers from a "previous run" in the same dir: startBridge must treat
+  // the stale answer as consumed (question ids restart at q1 per game, so it
+  // could name a fresh question) and truncate the old narration
+  writeFileSync(join(dir, "answer.txt"), "q1 2\n");
+  writeFileSync(join(dir, "game.log"), "old game narration\n");
   handle = startBridge({ url, dir, name: "bridge", join: host.welcome.code, pollMs: 50, onExit: () => {} });
+  expect(readFileSync(join(dir, "game.log"), "utf8")).not.toContain("old game narration");
   while (host.roomStates < 2) await sleep(20);
   host.send({ t: "start-game" });
 
@@ -76,6 +82,10 @@ it("joins a room, mirrors a question to files, and forwards a written answer", a
       if (pending && pending.questionId && bridgeAnswered === null) {
         expect(pending.options.length).toBeGreaterThan(0);
         expect(Array.isArray(pending.board)).toBe(true);
+        // the stale pre-run answer must never have been forwarded
+        const logSoFar = readFileSync(join(dir, "game.log"), "utf8");
+        expect(logSoFar).not.toContain("ANSWERING q1 option 2");
+        expect(logSoFar).not.toContain("BAD ANSWER");
         bridgeAnswered = pending.questionId;
         writeFileSync(join(dir, "answer.txt"), `${pending.questionId} 1\n`);
       }
