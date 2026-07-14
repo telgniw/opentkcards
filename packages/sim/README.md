@@ -23,6 +23,6 @@ game-ending card remaining in the resolution zone is reported as
 informational, not a failure, and an unfinished (truncated) artifact
 audits normally with finished=false in the report.
 
-Exit codes: 0 audit ran and found no stranded cards; 1 stranded cards
-found; 2 usage error; 3 tool failure (unreadable file, version mismatch,
-diverged replay).
+Exit codes: 0 audit ran and found no defects; 1 defects found (stranded
+cards or a conservation violation); 2 usage error; 3 tool failure
+(unreadable file, bad JSON, version mismatch, diverged replay).
