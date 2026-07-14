@@ -1,6 +1,6 @@
 import { Frame } from "./frames.js";
 import type { Game } from "./game.js";
-import type { ChosenAction } from "./questions.js";
+import type { ChosenAction, QuestionContext } from "./questions.js";
 import type { CardInstance, PlayerId } from "./events.js";
 import type { ResponseWindowOptions } from "./ctx.js";
 import { player } from "./state.js";
@@ -76,6 +76,10 @@ export class ResponseWindowFrame extends Frame {
         to: responder,
         kind: "response-window",
         prompt: this.opts.prompt,
+        context: {
+          ...this.opts.context,
+          needed: (this.opts.count ?? 1) - this.collected.length,
+        },
         options: [
           ...playable.map((c) => ({
             id: `respond:${c.instanceId}`,
@@ -103,6 +107,7 @@ export class ChooseFrame extends Frame {
     private choices: { id: string; label: string }[],
     private onChosen: (id: string) => void,
     private contentId: string,
+    private context?: QuestionContext,
   ) {
     super();
   }
@@ -121,6 +126,7 @@ export class ChooseFrame extends Frame {
       to: this.player_,
       kind: "choose",
       prompt: this.prompt,
+      context: this.context,
       options: this.choices.map((c) => ({
         id: c.id,
         label: c.label,

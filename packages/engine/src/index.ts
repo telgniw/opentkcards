@@ -33,6 +33,7 @@ export type {
   ChosenAction,
   Command,
   Question,
+  QuestionContext,
   QuestionOption,
 } from "./questions.js";
 export type { CommandError, CommandErrorCode, ContentPhase } from "./errors.js";

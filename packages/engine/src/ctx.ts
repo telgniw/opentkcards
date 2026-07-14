@@ -1,6 +1,7 @@
 import type { CardInstance, PlayerId, ZoneRef } from "./events.js";
 import type { Game } from "./game.js";
 import type { GameState } from "./state.js";
+import type { QuestionContext } from "./questions.js";
 import { player } from "./state.js";
 import { rngInt, shuffle } from "./rng.js";
 import { effectiveDistance } from "./distance.js";
@@ -30,6 +31,7 @@ export interface EffectContext {
     prompt: string,
     choices: { id: string; label: string }[],
     onChosen: (id: string) => void,
+    context?: QuestionContext,
   ): void;
   heal(player: PlayerId, amount: number): void;
   // deterministic blind pick from a hand; null when empty. Consumes state.rng.
@@ -54,6 +56,8 @@ export interface ResponseWindowOptions {
   // wasted: the cards stay discarded and the responder counts as declined.
   count?: number; // default 1
   prompt: string;
+  // display-only context for the window's questions; the frame adds `needed`
+  context?: QuestionContext;
   onPlayed: (by: PlayerId, cards: readonly CardInstance[]) => void;
   onAllDeclined: () => void;
 }
@@ -142,8 +146,8 @@ export function makeEffectContext(
       g._emit({ t: "cards-moved", cards, from, to, reason }),
     openResponseWindow: (opts) =>
       g._push(new ResponseWindowFrame(opts, contentId)),
-    chooseOption: (id, prompt, choices, onChosen) =>
-      g._push(new ChooseFrame(id, prompt, choices, onChosen, contentId)),
+    chooseOption: (id, prompt, choices, onChosen, context) =>
+      g._push(new ChooseFrame(id, prompt, choices, onChosen, contentId, context)),
     heal: (id, amount) => {
       const p = player(g.state, id);
       if (!p.alive || amount <= 0) return;
