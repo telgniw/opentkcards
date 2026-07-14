@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline/promises";
 import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from "@opencards/server";
+import { Narrator } from "./narrate.js";
 import { renderQuestion, renderView } from "./render.js";
 
 const argVal = (flag: string): string | undefined => {
@@ -39,10 +40,7 @@ let lastView: Extract<ServerMessage, { t: "view" }> | null = null;
 // seat -> lobby name, refreshed from every room-state broadcast; after game
 // start the seat numbers are the engine seats, so the mapping stays correct
 let seatNames = new Map<number, string>();
-// discard-pile additions double as a play-by-play: every played card ends up
-// in the public discard pile after it resolves, so narrating new entries is
-// the only way to see what bots did between two view snapshots.
-let discardSeen = 0;
+const narrator = new Narrator();
 // once stdin drains (piped input, scripted smoke tests) rl.question() throws
 // ERR_USE_AFTER_CLOSE on every further call; without this guard the finally
 // block below retries unconditionally, and since the throw is synchronous
@@ -119,20 +117,7 @@ ws.onmessage = (ev) => {
       );
       break;
     case "view": {
-      const pile = m.view.discardPile;
-      if (lastView === null) {
-        discardSeen = pile.length; // resuming mid-game: skip the history dump
-      } else {
-        if (pile.length < discardSeen) {
-          console.log(">> discard pile reshuffled into the draw pile");
-          discardSeen = 0;
-        }
-        for (let i = discardSeen; i < pile.length; i++) {
-          const c = pile[i]!;
-          console.log(`>> discard: ${c.defId}(${c.suit}${c.rank})`);
-        }
-        discardSeen = pile.length;
-      }
+      for (const line of narrator.update(m.view)) console.log(line);
       lastView = m;
       console.log(renderView(m.view, seatNames));
       if (m.view.finished) process.exit(0);
