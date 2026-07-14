@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 import { baseSet, CHARACTER } from "@opencards/base-set";
 import { runBatch } from "./batch.js";
 import { auditArtifact, formatReport, type AuditReport } from "./audit.js";
@@ -13,9 +14,12 @@ if (process.argv[2] === "replay") {
     console.error("usage: pnpm sim replay <artifact.json>");
     process.exit(2);
   }
+  // pnpm runs this script with CWD = packages/sim; resolve relative paths
+  // from the invocation directory (INIT_CWD, set by pnpm) instead
+  const path = isAbsolute(file) ? file : resolve(process.env.INIT_CWD ?? process.cwd(), file);
   let report: AuditReport;
   try {
-    const artifact = JSON.parse(readFileSync(file, "utf8"));
+    const artifact = JSON.parse(readFileSync(path, "utf8"));
     report = auditArtifact(artifact, [baseSet]);
   } catch (e) {
     console.error(`replay audit failed: ${e instanceof Error ? e.message : String(e)}`);

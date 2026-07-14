@@ -38,8 +38,10 @@ export function contested(
 
 // Zone pick over a target: hand as one blind option plus each equipment card
 // as an exact option. Runs cb with the chosen instance and its source zone.
+// trick: the resolving card this pick belongs to, for the question context.
 function pickTargetCard(
   ctx: EffectContext,
+  trick: CardInstance,
   target: PlayerId,
   cb: (card: CardInstance, from: { zone: "hand" | "equipment"; owner: PlayerId }) => void,
 ): void {
@@ -64,7 +66,7 @@ function pickTargetCard(
       const card = ctx.equipmentOf(target).find((c) => c.instanceId === instanceId);
       if (card) cb(card, { zone: "equipment", owner: target });
     },
-    { source: ctx.self, targets: [target] },
+    { card: trick, source: ctx.self, targets: [target] },
   );
 }
 
@@ -155,7 +157,7 @@ export const tricks: CardDef[] = [
     targets: { count: 1 },
     resolve: (ctx, targets, card) =>
       negatable(ctx, { card, source: ctx.self, targets: [...targets] }, () =>
-        pickTargetCard(ctx, targets[0]!, (c, from) =>
+        pickTargetCard(ctx, card, targets[0]!, (c, from) =>
           ctx.moveCards([c.instanceId], from, { zone: "discard" }, "forced-discard"),
         ),
       ),
@@ -172,7 +174,7 @@ export const tricks: CardDef[] = [
     },
     resolve: (ctx, targets, card) =>
       negatable(ctx, { card, source: ctx.self, targets: [...targets] }, () =>
-        pickTargetCard(ctx, targets[0]!, (c, from) =>
+        pickTargetCard(ctx, card, targets[0]!, (c, from) =>
           ctx.moveCards([c.instanceId], from, { zone: "hand", owner: ctx.self }, "theft"),
         ),
       ),

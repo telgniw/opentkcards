@@ -113,3 +113,17 @@ describe("damage-redirect", () => {
     expect(q.context?.via).toBe("p2");
   });
 });
+
+describe("forced-discard", () => {
+  it("the zone pick names the trick being resolved", () => {
+    const s = scenario([{ hand: ["forced-discard"] }, { hand: ["dodge"] }]);
+    s.play("p1", CARD.forcedDiscard, "p2");
+    s.pass("p1");
+    s.pass("p2"); // negate window over the trick
+    const q = s.q(); // p1 picks a zone of p2's
+    expect(q.kind).toBe("choose");
+    expect(q.context?.card?.defId).toBe(CARD.forcedDiscard);
+    expect(q.context?.source).toBe("p1");
+    expect(q.context?.targets).toEqual(["p2"]);
+  });
+});
