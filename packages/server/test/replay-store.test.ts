@@ -7,7 +7,7 @@ import { ENGINE_VERSION, type GameEvent } from "@opencards/engine";
 
 const artifact = {
   engineVersion: ENGINE_VERSION,
-  content: [{ id: "base-set", version: "0.0.2" }],
+  content: [{ id: "base-set", version: "0.0.3" }],
   config: { mode: "hidden-roles", players: [], seed: 1 },
   commands: [],
 };
