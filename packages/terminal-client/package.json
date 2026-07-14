@@ -5,7 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "start": "tsx src/main.ts"
+    "start": "tsx src/main.ts",
+    "bridge": "tsx src/bridge-cli.ts"
   },
   "devDependencies": {
     "@opencards/server": "workspace:*"
