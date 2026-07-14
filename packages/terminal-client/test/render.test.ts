@@ -60,4 +60,26 @@ describe("renderQuestion", () => {
     expect(out).toContain("[1] card.dodge (respond dodge#5(heart2))");
     expect(out).toContain("[2] opt.pass (pass)");
   });
+
+  it("renders targeted play-card and choose option details", () => {
+    const v = mkView({
+      yourHand: [mkCard(7, "attack", "spade", 9)],
+      pending: {
+        to: "seat-0",
+        question: {
+          id: "q10",
+          to: "seat-0",
+          kind: "play-phase-action",
+          prompt: "q.play-phase",
+          options: [
+            { id: "play:7", label: "card.attack", action: { type: "play-card", card: 7, targets: ["seat-2"] } },
+            { id: "choose:yes", label: "opt.yes", action: { type: "choose", value: "yes" } },
+          ],
+        },
+      },
+    });
+    const out = renderQuestion(v)!;
+    expect(out).toContain("[1] card.attack (play attack#7(spade9) -> seat-2)");
+    expect(out).toContain("[2] opt.yes (choose yes)");
+  });
 });

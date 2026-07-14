@@ -57,13 +57,20 @@ export function describeContext(c: QuestionContext | undefined): string | null {
 // options reference cards by instance id; show the physical card (suit and
 // rank matter: black-guard armor, heart fodder for damage-redirect, ...)
 export function describeOption(v: PlayerView, a: QuestionOption["action"]): string {
-  return a.type === "play-card"
-    ? `play ${cardRef(v, a.card)}${a.targets.length ? " -> " + a.targets.join(",") : ""}`
-    : a.type === "respond-card"
-      ? `respond ${cardRef(v, a.card)}`
-      : a.type === "choose"
-        ? `choose ${a.value}`
-        : "pass";
+  switch (a.type) {
+    case "play-card":
+      return `play ${cardRef(v, a.card)}${a.targets.length ? " -> " + a.targets.join(",") : ""}`;
+    case "respond-card":
+      return `respond ${cardRef(v, a.card)}`;
+    case "choose":
+      return `choose ${a.value}`;
+    case "pass":
+      return "pass";
+    default: {
+      const _exhaustive: never = a;
+      return `?${(_exhaustive as { type: string }).type}`;
+    }
+  }
 }
 
 export function renderQuestion(v: PlayerView): string | null {
