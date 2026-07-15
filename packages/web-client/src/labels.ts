@@ -116,6 +116,7 @@ export const EN: LabelTable = {
   "ui.empty-hand": "empty",
   "ui.game-over": "Game over",
   "ui.winners": "Winners",
+  "ui.leave": "Leave",
   "ui.connection-lost": "Connection lost.",
   "ui.superseded": "This session was resumed elsewhere.",
   "ui.crashed": "This room crashed. Start a new game.",

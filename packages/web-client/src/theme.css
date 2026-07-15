@@ -1,0 +1,86 @@
+:root {
+  --field-a: #454a54;
+  --field-b: #3a3f48;
+  --chip: #565c68;
+  --border: #6d7480;
+  --text: #eceef1;
+  --id-blue: #8dcff0;      /* seat ids and attribution — never bold */
+  --hp: #ff8d96;
+  --acting: #fee14d;       /* bold */
+  --primary: #e0616c;
+  --card-face: #f6f3ea;
+  --card-ink: #3a3d45;
+  --suit-red: #a33327;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: linear-gradient(160deg, var(--field-a), var(--field-b)) fixed;
+  color: var(--text);
+  font-family: "Avenir Next", system-ui, sans-serif;
+}
+
+.pid { color: var(--id-blue); font-weight: normal; }
+.dim { opacity: 0.65; }
+.error { color: var(--hp); }
+
+.game { display: flex; flex-direction: column; gap: 12px; padding: 12px; min-height: 100vh; }
+.opponents { display: flex; flex-wrap: wrap; gap: 10px; }
+.middle { display: flex; gap: 12px; flex: 1; min-height: 0; }
+.stage { flex: 1; border: 1px dashed var(--border); border-radius: 8px; padding: 10px; }
+.stage .label { text-transform: uppercase; font-size: 11px; opacity: 0.7; }
+.resolving { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+.piles { margin-top: 10px; opacity: 0.8; font-size: 13px; }
+.pile-toggle { cursor: pointer; }
+.pile-cards { font-size: 12px; margin-top: 4px; max-width: 420px; }
+.log { width: 280px; overflow-y: auto; max-height: 40vh; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 12px; font-family: ui-monospace, monospace; }
+.bottom { display: flex; gap: 12px; align-items: flex-start; }
+
+.chip { background: var(--chip); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; line-height: 1.45; }
+.chip.acting { border-color: #ffb1b8; border-width: 1.5px; background: #5a5460; }
+.chip.you { border-color: var(--id-blue); }
+.chip.dead { opacity: 0.45; }
+.chip .hp { color: var(--hp); }
+.chip .hp-empty { color: var(--hp); opacity: 0.35; }
+.chip .eq { font-size: 11px; opacity: 0.8; }
+.acting-tag { color: var(--acting); }
+.dead-tag { opacity: 0.9; }
+
+.card-face { width: 108px; height: 152px; border-radius: 8px; background: var(--card-face); color: var(--card-ink); border: 1px solid #9aa0ac; box-shadow: 0 3px 10px rgb(0 0 0 / 0.3); position: relative; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+.card-face.small { width: 76px; height: 106px; }
+.card-face .corner { position: absolute; top: 4px; left: 6px; font-size: 13px; font-weight: bold; line-height: 1.05; text-align: center; }
+.card-face .corner.red { color: var(--suit-red); }
+.card-face .corner.black { color: #23252a; }
+.card-face .card-name { margin: 8px 26px 0; font-size: 13px; font-weight: bold; letter-spacing: 2px; border-bottom: 1px solid #b3a381; text-align: center; }
+.card-face .card-art { flex: 1; display: flex; align-items: center; justify-content: center; }
+.card-icon { width: 44px; height: 44px; }
+.card-face.small .card-icon { width: 30px; height: 30px; }
+.card-icon path { stroke: var(--card-ink); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.card-face .card-text { font-size: 9px; text-align: center; margin: 0 8px 7px; border-top: 1px solid #b3a381; padding-top: 4px; color: #5a5e68; line-height: 1.3; }
+.card-face.small .card-text { display: none; }
+
+.hand-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.hand-card { cursor: pointer; }
+.hand-card.selected { outline: 2px solid var(--id-blue); border-radius: 8px; }
+
+.prompt { border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+.prompt .about { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+.prompt .options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.prompt button { background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.prompt button:disabled { opacity: 0.5; cursor: default; }
+.prompt button.highlight { outline: 2px solid var(--id-blue); }
+
+.banner { border: 1.5px solid var(--acting); border-radius: 8px; padding: 10px; font-size: 15px; }
+button.leave { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; margin-left: auto; align-self: flex-start; }
+
+.home, .lobby { max-width: 420px; margin: 10vh auto; display: flex; flex-direction: column; gap: 10px; }
+.home input, .home select, .lobby button, .home button { font-size: 14px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--chip); color: var(--text); }
+.home button, .lobby button { background: var(--primary); border: none; color: #fff; cursor: pointer; }
+.lobby .seat-line { display: flex; gap: 8px; }
+
+/* mobile: usable, deliberately undesigned (spec decision 2) */
+@media (max-width: 700px) {
+  .middle { flex-direction: column; }
+  .log { width: auto; max-height: 20vh; }
+}
