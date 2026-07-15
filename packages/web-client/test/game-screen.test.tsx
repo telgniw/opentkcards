@@ -90,6 +90,63 @@ describe("GameScreen", () => {
     expect(onAnswer).toHaveBeenCalledWith("q2", "o1");
   });
 
+  it("derives ring order from the seat field, not seats array order", () => {
+    const mk = (n: number) => ({
+      player: `seat-${n}`,
+      seat: n,
+      character: { id: "warlord", maxHp: 4 },
+      hp: 4,
+      maxHp: 4,
+      alive: true,
+      handCount: 1,
+      equipment: [],
+      delayed: [],
+      role: null,
+    });
+    // you = seat 1 (middle); array deliberately shuffled — the view contract
+    // says array order carries no meaning, only the seat field does
+    const v = mkView({ you: "seat-1", seats: [mk(0), mk(2), mk(1)] });
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    const chips = [...container.querySelectorAll(".chip:not(.you)")];
+    expect(chips.length).toBe(2);
+    expect(chips[0]!.textContent).toContain("seat-2");
+    expect(chips[1]!.textContent).toContain("seat-0");
+  });
+
+  it("ignores chip clicks while the answer is submitted", () => {
+    const onAnswer = vi.fn();
+    const attack = mkCard(5, "attack", "spade", 7);
+    const q = {
+      id: "q2",
+      to: "seat-0",
+      kind: "play-phase-action",
+      prompt: "q.play-or-pass",
+      options: [
+        { id: "o1", label: "card.attack", action: { type: "play-card" as const, card: 5, targets: ["seat-2"] } },
+        { id: "o2", label: "opt.pass", action: { type: "pass" as const } },
+      ],
+    };
+    const v = mkView({ yourHand: [attack], pending: { to: "seat-0", question: q } });
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted="q2" error={null} onLeave={noop} onAnswer={onAnswer} />);
+    fireEvent.click(container.querySelector(".hand-row .card-face")!);
+    fireEvent.click(container.querySelector(".chip:not(.you)")!);
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it("asks for confirmation before leaving", () => {
+    const onLeave = vi.fn();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const v = mkView();
+    render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={onLeave} onAnswer={noop} />);
+    const btn = screen.getByRole("button", { name: "Leave" });
+    fireEvent.click(btn);
+    expect(onLeave).not.toHaveBeenCalled();
+    confirmSpy.mockReturnValue(true);
+    fireEvent.click(btn);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    confirmSpy.mockRestore();
+  });
+
   // Coverage note from Task 7 review: PromptBar's optionDetail path for an
   // untargeted play-card option (e.g. heal with no targets) hits routinely
   // but wasn't exercised by any pinned test — cover it here.

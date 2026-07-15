@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { PlayerView } from "@opencards/server";
 import { t } from "../labels.js";
 import { HandRow } from "../components/HandRow.js";
@@ -17,10 +17,19 @@ export function GameScreen({ view, names, log, submitted, error, onAnswer, onLea
   onLeave: () => void;
 }) {
   const [selectedCard, setSelectedCard] = useState<number | null>(null);
-  const meIdx = view.seats.findIndex((s) => s.player === view.you);
-  const me = view.seats[meIdx]!;
-  const others = [...view.seats.slice(meIdx + 1), ...view.seats.slice(0, meIdx)];
+  // ring order comes from the seat field; the view contract says the seats
+  // array order carries no meaning
+  const seats = [...view.seats].sort((a, b) => a.seat - b.seat);
+  const meIdx = seats.findIndex((s) => s.player === view.you);
+  const me = seats[meIdx]!;
+  const others = [...seats.slice(meIdx + 1), ...seats.slice(0, meIdx)];
   const q = view.pending?.question ?? null;
+
+  // a redrawn card could reuse an instanceId; never let an old selection
+  // silently re-arm against a new hand
+  useEffect(() => {
+    if (selectedCard !== null && !view.yourHand.some((c) => c.instanceId === selectedCard)) setSelectedCard(null);
+  }, [view, selectedCard]);
 
   const answer = (questionId: string, optionId: string): void => {
     setSelectedCard(null);
@@ -28,9 +37,10 @@ export function GameScreen({ view, names, log, submitted, error, onAnswer, onLea
   };
 
   // chip click: the unique enumerated option that plays the selected card
-  // at this seat (never client-computed legality — spec section "Screens")
+  // at this seat (never client-computed legality — spec section "Screens");
+  // ignored while the current question's answer is in flight
   const pickTarget = (player: string): void => {
-    if (!q || selectedCard === null) return;
+    if (!q || submitted === q.id || selectedCard === null) return;
     const matches = q.options.filter(
       (o) => o.action.type === "play-card" && o.action.card === selectedCard && o.action.targets.includes(player),
     );
@@ -57,14 +67,25 @@ export function GameScreen({ view, names, log, submitted, error, onAnswer, onLea
       </div>
       {view.finished && (
         <div className="banner">
-          {t("ui.game-over")} — {t("ui.winners")}: {view.winners.join(", ")}
+          {t("ui.game-over")} — {t("ui.winners")}:{" "}
+          {view.winners.map((w, i) => {
+            const seat = seats.find((s) => s.player === w);
+            const name = seat ? names.get(seat.seat) : undefined;
+            return (
+              <span key={w}>
+                {i > 0 ? ", " : ""}
+                <span className="pid">{w}</span>
+                {name ? ` (${name})` : ""}
+              </span>
+            );
+          })}
         </div>
       )}
       {!view.finished && <PromptBar view={view} submitted={submitted} error={error} selectedCard={selectedCard} onAnswer={answer} />}
       <div className="bottom">
         <SeatChip seat={me} name={names.get(me.seat)} acting={view.turn?.active === me.player} you />
         <HandRow hand={view.yourHand} selected={selectedCard} onSelect={setSelectedCard} />
-        <button className="leave" onClick={onLeave}>{t("ui.leave")}</button>
+        <button className="leave" onClick={() => { if (window.confirm(`${t("ui.leave")}?`)) onLeave(); }}>{t("ui.leave")}</button>
       </div>
     </div>
   );

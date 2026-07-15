@@ -38,6 +38,7 @@ body {
 .bottom { display: flex; gap: 12px; align-items: flex-start; }
 
 .chip { background: var(--chip); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; line-height: 1.45; }
+.opponents .chip { cursor: pointer; }
 .chip.acting { border-color: #ffb1b8; border-width: 1.5px; background: #5a5460; }
 .chip.you { border-color: var(--id-blue); }
 .chip.dead { opacity: 0.45; }
