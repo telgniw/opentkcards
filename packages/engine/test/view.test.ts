@@ -87,7 +87,11 @@ describe("viewFor", () => {
   it("reveals every role once the game is finished (E7)", () => {
     const g = newGame();
     const v = buildView({ ...g.state, finished: true }, "p2", null);
-    for (const s of v.seats) expect(s.role, s.player).not.toBeNull();
+    expect(v.seats.map((s) => [s.player, s.role])).toEqual([
+      ["p1", "fx-lord"],
+      ["p2", "fx-agent"],
+      ["p3", "fx-agent"],
+    ]);
     // and the unfinished counterpart still hides p3
     const live = buildView(g.state, "p2", null);
     expect(live.seats.find((s) => s.player === "p3")!.role).toBeNull();

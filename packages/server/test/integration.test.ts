@@ -123,6 +123,7 @@ describe("server over real sockets", () => {
         expect(v.view.winners.length).toBeGreaterThan(0);
         expect(readdirSync(dir)).toHaveLength(1);
         expect(sawWindowContext).toBe(true);
+        expect(v.view.seats.every((s) => s.role !== null)).toBe(true);
         return;
       }
       const q = v.view.pending?.question;

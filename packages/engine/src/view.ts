@@ -12,7 +12,7 @@ export interface SeatView {
   handCount: number;
   equipment: CardInstance[];
   delayed: CardInstance[];
-  role: string | null; // own role, or revealed roles; null when hidden
+  role: string | null; // own role, revealed roles, or every role once finished; null when hidden
 }
 
 export interface ResolvingCardView {
