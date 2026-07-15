@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
+import { buildView } from "../src/view.js";
 import { fixtures } from "./fixtures.js";
 
 function newGame() {
@@ -81,5 +82,14 @@ describe("viewFor", () => {
     v2.seats[0]!.equipment.push({ instanceId: 998, defId: "fx-blank", suit: "spade", rank: 1 });
     expect(g.state.discard).toHaveLength(0);
     expect(g.state.players[0]!.equipment).toHaveLength(0);
+  });
+
+  it("reveals every role once the game is finished (E7)", () => {
+    const g = newGame();
+    const v = buildView({ ...g.state, finished: true }, "p2", null);
+    for (const s of v.seats) expect(s.role, s.player).not.toBeNull();
+    // and the unfinished counterpart still hides p3
+    const live = buildView(g.state, "p2", null);
+    expect(live.seats.find((s) => s.player === "p3")!.role).toBeNull();
   });
 });

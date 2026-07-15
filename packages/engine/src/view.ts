@@ -56,7 +56,9 @@ export function buildView(
       equipment: p.equipment.map((c) => ({ ...c })),
       delayed: p.delayed.map((c) => ({ ...c })),
       role:
-        p.id === you || (p.role?.revealed ?? false) ? p.role?.id ?? null : null,
+        s.finished || p.id === you || (p.role?.revealed ?? false)
+          ? p.role?.id ?? null
+          : null,
     })),
     yourHand: me.hand.map((c) => ({ ...c })),
     resolution: s.resolution.map((c) => {
