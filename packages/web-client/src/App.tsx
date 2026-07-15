@@ -1,3 +1,35 @@
+import { t } from "./labels.js";
+import { seatNames, useGame } from "./state.js";
+import { GameScreen } from "./screens/GameScreen.js";
+import { HomeScreen } from "./screens/HomeScreen.js";
+import { LobbyScreen } from "./screens/LobbyScreen.js";
+
 export function App() {
-  return <p>web client scaffold</p>;
+  const url = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? "ws://127.0.0.1:8080";
+  const g = useGame(url);
+  const s = g.state;
+  switch (s.screen) {
+    case "home":
+      return <HomeScreen error={s.error} onCreate={g.create} onJoin={g.join} />;
+    case "lobby":
+      return <LobbyScreen room={s.room} code={s.code} mySeat={s.seat} onStart={g.start} />;
+    case "game":
+    case "gameover":
+      return s.view ? (
+        <GameScreen view={s.view} names={seatNames(s.room)} log={g.log} submitted={s.submittedQuestionId} error={s.error} onAnswer={g.answer} onLeave={g.leave} />
+      ) : null;
+    case "crashed":
+      return (
+        <div className="home">
+          <p>{t("ui.crashed")}</p>
+          <button onClick={g.leave}>{t("ui.create")}</button>
+        </div>
+      );
+    case "superseded":
+      return (
+        <div className="home">
+          <p>{t("ui.superseded")}</p>
+        </div>
+      );
+  }
 }
