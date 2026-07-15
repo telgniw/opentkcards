@@ -1,0 +1,127 @@
+import { useEffect, useReducer, useRef, useState } from "react";
+import type { ClientMessage, PlayerView, ServerMessage } from "@opencards/server";
+import { clearSession, connect, loadSession, type GameConnection } from "./ws.js";
+import { Narrator } from "./narrate.js";
+import { cardLabel } from "./context.js";
+import { t } from "./labels.js";
+
+export type Screen = "home" | "lobby" | "game" | "gameover" | "crashed" | "superseded";
+
+export interface RoomInfo {
+  phase: string;
+  seatCount: number;
+  host: number;
+  players: { seat: number; name: string; connected: boolean; bot: boolean }[];
+}
+
+export interface GameState {
+  screen: Screen;
+  code: string | null;
+  seat: number | null;
+  room: RoomInfo | null;
+  view: PlayerView | null;
+  submittedQuestionId: string | null;
+  error: string | null;
+}
+
+export type Action =
+  | ServerMessage
+  | { t: "local-submitted"; questionId: string }
+  | { t: "local-drop" }
+  | { t: "local-reset" };
+
+export const initialState: GameState = {
+  screen: "home",
+  code: null,
+  seat: null,
+  room: null,
+  view: null,
+  submittedQuestionId: null,
+  error: null,
+};
+
+export const seatNames = (room: RoomInfo | null): Map<number, string> =>
+  new Map((room?.players ?? []).map((p) => [p.seat, p.name]));
+
+export function reduce(s: GameState, a: Action): GameState {
+  switch (a.t) {
+    case "welcome":
+      return { ...s, code: a.code, seat: a.seat, error: null, screen: s.screen === "home" ? "lobby" : s.screen };
+    case "room-state": {
+      const room: RoomInfo = { phase: a.phase, seatCount: a.seatCount, host: a.host, players: a.players };
+      const screen: Screen =
+        a.phase === "crashed" ? "crashed" : a.phase === "lobby" ? "lobby" : s.screen === "home" ? "lobby" : s.screen;
+      return { ...s, room, screen };
+    }
+    case "view": {
+      const qid = a.view.pending?.question?.id ?? null;
+      return {
+        ...s,
+        view: a.view, // wholesale replacement, never merged
+        screen: a.view.finished ? "gameover" : "game",
+        submittedQuestionId: s.submittedQuestionId === qid ? s.submittedQuestionId : null,
+        error: null,
+      };
+    }
+    case "superseded":
+      return { ...s, screen: "superseded" };
+    case "error":
+      return { ...s, error: a.message, submittedQuestionId: null };
+    case "local-submitted":
+      return { ...s, submittedQuestionId: a.questionId };
+    case "local-drop":
+      return { ...s, error: t("ui.connection-lost") };
+    case "local-reset":
+      return initialState;
+    default:
+      return s;
+  }
+}
+
+// Thin hook: owns the connection, the reducer, and the narration log.
+export function useGame(url: string) {
+  const [state, dispatch] = useReducer(reduce, initialState);
+  const [log, setLog] = useState<string[]>([]);
+  const connRef = useRef<GameConnection | null>(null);
+  const narratorRef = useRef(new Narrator(cardLabel));
+
+  const onMessage = (m: ServerMessage): void => {
+    if (m.t === "view") {
+      const lines = narratorRef.current.update(m.view);
+      if (lines.length) setLog((prev) => [...prev, ...lines]);
+    }
+    dispatch(m);
+  };
+
+  const ensure = (resume: boolean): GameConnection => {
+    connRef.current ??= connect({ url, resume, onMessage, onDrop: () => dispatch({ t: "local-drop" }) });
+    return connRef.current;
+  };
+
+  useEffect(() => {
+    if (loadSession()) ensure(true); // tab refresh: resume silently
+    return () => connRef.current?.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const send = (m: ClientMessage): void => ensure(false).send(m);
+  return {
+    state,
+    log,
+    create: (name: string, seatCount: number) => send({ t: "create-room", name, seatCount }),
+    join: (name: string, code: string) => send({ t: "join-room", code, name }),
+    start: () => send({ t: "start-game" }),
+    answer: (questionId: string, optionId: string) => {
+      send({ t: "answer", questionId, optionId });
+      dispatch({ t: "local-submitted", questionId });
+    },
+    leave: () => {
+      connRef.current?.close();
+      connRef.current = null;
+      narratorRef.current = new Narrator(cardLabel);
+      setLog([]);
+      clearSession();
+      dispatch({ t: "local-reset" });
+    },
+  };
+}
