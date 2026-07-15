@@ -19,7 +19,8 @@ export const EN: LabelTable = {
   "card.armor-black-guard": "Black-Guard Armor",
   "card.mount-plus-one": "Mount +1",
   "card.mount-minus-one": "Mount -1",
-  // card rules text (card faces) — verify wording against base-set sources
+  // card rules text (card faces) — wording verified against base-set sources
+  // (2026-07-15); re-verify when a mechanic changes
   "card.attack.text": "Deal 1 damage to one player in range. The target may dodge.",
   "card.dodge.text": "Cancel an attack targeting you.",
   "card.heal.text": "Restore 1 hp to yourself, or save a dying player.",
