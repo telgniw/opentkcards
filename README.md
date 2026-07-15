@@ -5,8 +5,8 @@ for hidden-role card games, set in the public-domain classic Romance of the
 Three Kingdoms. It is a clean-room design: no code, artwork, names, or visual
 trade dress from any commercial card game is used.
 
-Status: engine core and base set implemented; next: multiplayer server
-milestone. No UI or networking yet.
+Status: engine core, base set, multiplayer server, terminal client, and web
+client implemented; next: smart AI agents.
 
 ## Design
 
