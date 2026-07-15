@@ -54,6 +54,14 @@ describe("Narrator", () => {
     expect(lines).toEqual([">> resolving: attack!9 by seat-0 -> seat-2"]);
   });
 
+  it("web mode: the (after …) sequence tag resolves the previous-pending seat to a character name", () => {
+    const nameOf = (id: string): string => (id === "seat-1" ? "Warlord" : id);
+    const n = new Narrator(label, nameOf);
+    n.update(mkView({ pending: { to: "seat-1", question: null } }));
+    const lines = n.update(mkView({ discardPile: [mkCard(4, "heal")] }));
+    expect(lines).toEqual([">> discard: heal!4 (after Warlord)"]);
+  });
+
   it("tags sequence with the previously pending seat", () => {
     const n = mkN();
     n.update(mkView({ pending: { to: "seat-1", question: null } }));

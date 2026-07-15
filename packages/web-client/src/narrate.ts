@@ -44,7 +44,7 @@ export class Narrator {
     for (const f of done) lines.push(`>> finished: ${f.label}`);
     for (const c of pile.slice(this.discardSeen)) {
       if (doneIds.has(c.instanceId)) continue; // covered by its finished line
-      const after = this.prevPendingTo ? ` (after ${this.prevPendingTo})` : "";
+      const after = this.prevPendingTo ? ` (after ${this.nameOf(this.prevPendingTo)})` : "";
       lines.push(
         v.resolution.length > 0
           ? `     - ${this.cardLabel(c)}${after}`
