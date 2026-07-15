@@ -47,8 +47,8 @@ describe("batch", () => {
     // change is EXPECTED to shift these numbers; update them deliberately
     // (and only) alongside such a change — an unexplained drift here means
     // determinism broke.
-    expect(report.stats.winsByFaction).toEqual({ rebel: 10 });
-    expect(report.stats.avgTurns).toBeCloseTo(39.4, 10);
+    expect(report.stats.winsByFaction).toEqual({ traitor: 1, rebel: 8, leader: 1 });
+    expect(report.stats.avgTurns).toBeCloseTo(36.5, 10);
     // same seed, same report: the whole report object is deterministic
     expect(await runBatch(opts)).toEqual(report);
   });

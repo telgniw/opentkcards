@@ -26,7 +26,7 @@ export function contested(
   negated: () => void,
 ): void {
   ctx.openResponseWindow({
-    responders: ctx.alivePlayers(),
+    responders: aliveFromSelf(ctx),
     accept: (c) => c.defId === CARD.trickNegate,
     prompt: "q.respond-negate",
     context: subject,
@@ -131,6 +131,16 @@ function othersInSeatOrder(ctx: EffectContext): PlayerId[] {
   // back to raw seat order — self is already absent from the alive list
   if (i < 0) return alive;
   return [...alive.slice(i + 1), ...alive.slice(0, i)];
+}
+
+// Alive players in turn order starting at the caster (== the current turn
+// player for on-turn tricks). Nullification is asked from the turn player,
+// not seat-0. self absent (already dead) falls back to raw alive order.
+function aliveFromSelf(ctx: EffectContext): PlayerId[] {
+  const alive = ctx.alivePlayers();
+  const i = alive.indexOf(ctx.self);
+  if (i < 0) return alive;
+  return [...alive.slice(i), ...alive.slice(0, i)];
 }
 
 export const tricks: CardDef[] = [

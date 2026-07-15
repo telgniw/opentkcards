@@ -65,6 +65,23 @@ describe("trick-negate chains", () => {
     s.pass("p2");
     expect(s.hand("p1")).toHaveLength(0); // the draw never happened
   });
+
+  it("negate window asks from the caster's seat, not seat-0", () => {
+    // p1 is seat 0 but ends their turn without playing, so p2 becomes the
+    // active turn player and casts draw-two. Reference rule: nullification
+    // is asked starting from the turn player (the caster) in turn order.
+    const s = scenario([{}, { hand: ["draw-two"] }, {}, {}]);
+    s.pass("p1");
+    s.play("p2", "draw-two");
+    const order: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const to = s.q().to;
+      order.push(to);
+      s.pass(to);
+    }
+    expect(order).toEqual(["p2", "p3", "p4", "p1"]); // caster-anchored, not seat-0 first
+    expect(s.hand("p2")).toHaveLength(2); // uncontested: draw-two resolves
+  });
 });
 
 describe("forced-discard and card-theft", () => {
