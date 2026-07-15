@@ -12,7 +12,7 @@ export function App() {
     case "home":
       return <HomeScreen error={s.error} onCreate={g.create} onJoin={g.join} />;
     case "lobby":
-      return <LobbyScreen room={s.room} code={s.code} mySeat={s.seat} onStart={g.start} />;
+      return <LobbyScreen room={s.room} code={s.code} mySeat={s.seat} onStart={g.start} onLeave={g.leave} />;
     case "game":
     case "gameover":
       return s.view ? (

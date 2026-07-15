@@ -30,7 +30,7 @@ export function HomeScreen({ error, onCreate, onJoin }: {
       <label>
         {t("ui.room-code")} <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} />
       </label>
-      <button disabled={code.length === 0 || name.trim().length === 0} onClick={() => onJoin(name, code)}>
+      <button disabled={code.trim().length === 0 || name.trim().length === 0} onClick={() => onJoin(name, code.trim())}>
         {t("ui.join")}
       </button>
     </div>

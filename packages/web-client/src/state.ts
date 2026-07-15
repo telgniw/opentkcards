@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import type { ClientMessage, PlayerView, ServerMessage } from "@opencards/server";
+import type { ClientMessage, PlayerView, RoomPhase, ServerMessage } from "@opencards/server";
 import { clearSession, connect, loadSession, type GameConnection } from "./ws.js";
 import { Narrator } from "./narrate.js";
 import { cardLabel } from "./context.js";
@@ -8,7 +8,7 @@ import { t } from "./labels.js";
 export type Screen = "home" | "lobby" | "game" | "gameover" | "crashed" | "superseded";
 
 export interface RoomInfo {
-  phase: string;
+  phase: RoomPhase;
   seatCount: number;
   host: number;
   players: { seat: number; name: string; connected: boolean; bot: boolean }[];

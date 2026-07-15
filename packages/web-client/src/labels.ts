@@ -102,6 +102,7 @@ export const EN: LabelTable = {
   "ui.lobby": "Lobby",
   "ui.start": "Start game",
   "ui.host": "host",
+  "ui.seat": "seat",
   "ui.you": "you",
   "ui.bot": "bot",
   "ui.offline": "offline",
