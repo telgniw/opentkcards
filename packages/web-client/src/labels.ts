@@ -87,7 +87,7 @@ export const EN: LabelTable = {
   "q.give-card": "Give a card",
   "q.pick-heart": "Pick a heart card to spend",
   "q.pick-transfer-target": "Pick who receives the damage",
-  "q.pick-zone": "Take from which zone?",
+  "q.pick-zone": "Pick a zone",
   // options and zones
   "opt.yes": "Yes",
   "opt.no": "No",
