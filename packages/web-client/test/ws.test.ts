@@ -76,14 +76,65 @@ describe("connect", () => {
       sock().onclose?.();
       await new Promise((r) => setTimeout(r, 5));
     }
-    expect(dropped).toHaveBeenCalled();
+    expect(dropped).toHaveBeenCalledTimes(1);
   });
 
   it("does not reconnect after close() and never resumes without a session", () => {
     const { conn, dropped, sock } = mkConn();
     sock().open();
+    expect(sock().sent).toHaveLength(1); // hello only
     conn.close();
     expect(FakeSocket.instances.length).toBe(1);
     expect(dropped).not.toHaveBeenCalled();
+  });
+
+  it("queues sends until open and flushes them in order after hello", () => {
+    const { conn, sock } = mkConn();
+    conn.send({ t: "create-room", name: "yi", seatCount: 4 });
+    sock().open();
+    expect(JSON.parse(sock().sent[0]!).t).toBe("hello");
+    expect(JSON.parse(sock().sent[1]!)).toEqual({ t: "create-room", name: "yi", seatCount: 4 });
+  });
+
+  it("close() during a pending retry creates no new socket", async () => {
+    const { conn, dropped, sock } = mkConn();
+    sock().open();
+    sock().receive({ t: "welcome", sessionToken: "tok", code: "AB12", seat: 1 });
+    sock().onclose?.(); // schedules a retry (retryMs 1)
+    conn.close();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(FakeSocket.instances.length).toBe(1);
+    expect(dropped).not.toHaveBeenCalled();
+  });
+
+  it("superseded stops reconnection", async () => {
+    const { dropped, messages, sock } = mkConn();
+    sock().open();
+    sock().receive({ t: "welcome", sessionToken: "tok", code: "AB12", seat: 1 });
+    sock().receive({ t: "superseded" });
+    expect(messages.at(-1)).toEqual({ t: "superseded" });
+    sock().onclose?.(); // the server closes the superseded socket
+    await new Promise((r) => setTimeout(r, 10));
+    expect(FakeSocket.instances.length).toBe(1);
+    expect(dropped).not.toHaveBeenCalled();
+  });
+
+  it("persists the session to sessionStorage on welcome", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    try {
+      const { sock } = mkConn();
+      sock().open();
+      sock().receive({ t: "welcome", sessionToken: "tok", code: "AB12", seat: 1 });
+      const raw = store.get("opentkcards-session");
+      expect(raw).toBeDefined();
+      expect(JSON.parse(raw!)).toEqual({ code: "AB12", sessionToken: "tok" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

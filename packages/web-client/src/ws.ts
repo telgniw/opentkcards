@@ -17,7 +17,13 @@ const storage = (): Storage | null =>
 export function loadSession(): StoredSession | null {
   try {
     const raw = storage()?.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as StoredSession) : null;
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const o = parsed as Record<string, unknown>;
+    return typeof o.code === "string" && typeof o.sessionToken === "string"
+      ? { code: o.code, sessionToken: o.sessionToken }
+      : null;
   } catch {
     return null;
   }
@@ -52,22 +58,33 @@ export function connect(opts: ConnectOptions): GameConnection {
   let closedByUs = false;
   let session: StoredSession | null = loadSession();
   let attempts = 0;
+  // WebSocket.send throws while CONNECTING; queue until the handshake is done.
+  let openNow = false;
+  let queue: string[] = [];
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   const open = (resuming: boolean): void => {
     ws = make(opts.url);
     ws.onopen = () => {
-      attempts = 0;
       const hello: ClientMessage = { t: "hello", protocolVersion: PROTOCOL_VERSION };
       ws.send(JSON.stringify(hello));
       if (resuming && session) {
         const resume: ClientMessage = { t: "resume", code: session.code, sessionToken: session.sessionToken };
         ws.send(JSON.stringify(resume));
       }
+      openNow = true;
+      for (const s of queue) ws.send(s);
+      queue = [];
     };
     ws.onmessage = (ev) => {
       let m: ServerMessage;
       try {
-        m = JSON.parse(String(ev.data)) as ServerMessage;
+        const parsed: unknown = JSON.parse(String(ev.data));
+        if (typeof parsed !== "object" || parsed === null) {
+          console.warn("unparsable server message");
+          return;
+        }
+        m = parsed as ServerMessage;
       } catch {
         console.warn("unparsable server message");
         return;
@@ -77,6 +94,9 @@ export function connect(opts: ConnectOptions): GameConnection {
         return;
       }
       if (m.t === "welcome") {
+        // fresh retry budget only once the server has accepted us; a raw
+        // socket open against a rejecting server must not reset it
+        attempts = 0;
         session = { code: m.code, sessionToken: m.sessionToken };
         try {
           storage()?.setItem(SESSION_KEY, JSON.stringify(session));
@@ -84,24 +104,38 @@ export function connect(opts: ConnectOptions): GameConnection {
           /* best-effort */
         }
       }
+      if (m.t === "superseded") {
+        // another socket owns this session now; the server closes ours next,
+        // and auto-resuming would steal the seat back
+        closedByUs = true;
+      }
       opts.onMessage(m);
     };
     ws.onclose = () => {
+      openNow = false;
       if (closedByUs) return;
       attempts += 1;
       if (session && attempts < MAX_RETRIES) {
-        setTimeout(() => open(true), retryMs);
+        retryTimer = setTimeout(() => {
+          if (!closedByUs) open(true);
+        }, retryMs);
       } else {
         opts.onDrop();
+        closedByUs = true; // onDrop fires at most once
       }
     };
   };
 
   open(opts.resume && session !== null);
   return {
-    send: (m) => ws.send(JSON.stringify(m)),
+    send: (m) => {
+      const s = JSON.stringify(m);
+      if (openNow) ws.send(s);
+      else queue.push(s);
+    },
     close: () => {
       closedByUs = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
       ws.close();
     },
   };
