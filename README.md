@@ -35,6 +35,23 @@ the final name.
 | `packages/server`          | WebSocket game server                       |
 | `packages/terminal-client` | Terminal debug client and agent bridge      |
 
+## Web client
+
+Browser client for the multiplayer server.
+
+    pnpm --filter @opencards/server start      # terminal 1
+    pnpm --filter @opencards/web-client dev    # terminal 2
+
+Set `VITE_SERVER_URL` to point the client at a non-default server address.
+`pnpm --filter @opencards/web-client build` emits a static bundle in
+`packages/web-client/dist/`.
+
+Labels live in a built-in English table; card faces are icon-only by
+design. A translation file dropped at
+`packages/web-client/public/labels.json` (gitignored) overrides labels at
+startup; missing or invalid files are ignored. This drop-in is a
+workaround: a designed pack loader is deliberately deferred.
+
 ## Clean-room policy
 
 - No trademarks of any commercial game in code, docs, or assets.
