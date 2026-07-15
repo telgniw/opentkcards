@@ -22,13 +22,16 @@ export function App() {
       return (
         <div className="home">
           <p>{t("ui.crashed")}</p>
-          <button onClick={g.leave}>{t("ui.create")}</button>
+          <button onClick={g.leave}>{t("ui.leave")}</button>
         </div>
       );
     case "superseded":
+      // leave clears this tab's stored session, so a refresh cannot
+      // auto-resume and steal the seat back from the superseding tab
       return (
         <div className="home">
           <p>{t("ui.superseded")}</p>
+          <button onClick={g.leave}>{t("ui.leave")}</button>
         </div>
       );
   }
