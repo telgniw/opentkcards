@@ -15,8 +15,8 @@ export function SeatChip({ seat, name, acting, you, onPick }: {
   return (
     <div className={cls} onClick={onPick} role={onPick ? "button" : undefined}>
       <div>
-        <span className="pid">{seat.player}</span>
-        {name ? ` · ${name}` : ""} · {t(`char.${seat.character.id}`)}
+        {name ? `${name} · ` : ""}
+        <span className="pid">{t(`char.${seat.character.id}`)}</span>
       </div>
       <div>
         <span className="hp">{"♥".repeat(Math.max(0, seat.hp))}</span>

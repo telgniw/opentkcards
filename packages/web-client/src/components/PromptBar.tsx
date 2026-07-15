@@ -1,5 +1,5 @@
 import type { PlayerView } from "@opencards/server";
-import { describeContext, optionDetail } from "../context.js";
+import { describeContext, nameResolver, optionDetail } from "../context.js";
 import { t } from "../labels.js";
 
 export function PromptBar({ view, submitted, error, selectedCard, onAnswer }: {
@@ -10,16 +10,17 @@ export function PromptBar({ view, submitted, error, selectedCard, onAnswer }: {
   onAnswer: (questionId: string, optionId: string) => void;
 }) {
   const pending = view.pending;
+  const nameOf = nameResolver(view);
   if (!pending) return null;
   const q = pending.question;
   if (!q) {
     return (
       <div className="prompt dim">
-        {t("ui.waiting-for")} <span className="pid">{pending.to}</span>…
+        {t("ui.waiting-for")} <span className="pid">{nameOf(pending.to)}</span>…
       </div>
     );
   }
-  const about = describeContext(q.context);
+  const about = describeContext(q.context, nameOf);
   const disabled = submitted === q.id;
   return (
     <div className="prompt">
@@ -28,7 +29,7 @@ export function PromptBar({ view, submitted, error, selectedCard, onAnswer }: {
       {error && <div className="error">{error}</div>}
       <div className="options">
         {q.options.map((o) => {
-          const detail = optionDetail(view, o.action);
+          const detail = optionDetail(view, o.action, nameOf);
           const involves =
             selectedCard !== null &&
             (o.action.type === "play-card" || o.action.type === "respond-card") &&

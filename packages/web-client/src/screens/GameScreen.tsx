@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { PlayerView } from "@opencards/server";
+import { nameResolver } from "../context.js";
 import { t } from "../labels.js";
 import { HandRow } from "../components/HandRow.js";
 import { LogPanel } from "../components/LogPanel.js";
@@ -24,6 +25,7 @@ export function GameScreen({ view, names, log, submitted, error, onAnswer, onLea
   const me = seats[meIdx]!;
   const others = [...seats.slice(meIdx + 1), ...seats.slice(0, meIdx)];
   const q = view.pending?.question ?? null;
+  const nameOf = nameResolver(view);
 
   // a redrawn card could reuse an instanceId; never let an old selection
   // silently re-arm against a new hand
@@ -74,8 +76,8 @@ export function GameScreen({ view, names, log, submitted, error, onAnswer, onLea
             return (
               <span key={w}>
                 {i > 0 ? ", " : ""}
-                <span className="pid">{w}</span>
-                {name ? ` (${name})` : ""}
+                {name ? `${name} · ` : ""}
+                <span className="pid">{nameOf(w)}</span>
               </span>
             );
           })}

@@ -1,16 +1,30 @@
-import type { CardInstance, PlayerView } from "@opencards/server";
+import type { CardInstance, PlayerId, PlayerView } from "@opencards/server";
 
 // Port of the terminal client's Narrator (packages/terminal-client/src/
 // narrate.ts) with the card-label function injected. While a card
 // resolves, new discard-pile entries print nested under it; the
 // "(after seat-N)" tag is sequence, not authorship.
+//
+// nameOf resolves a player id to its display name (e.g. character name)
+// for the "resolving: <card> by <name> -> <name>" line. It defaults to the
+// identity function, so a plain `new Narrator(cardLabel)` still prints
+// seat-N — which is exactly what the terminal client's own (separate)
+// Narrator does, and what existing callers here keep getting unless they
+// opt in. The web client opts in by passing a nameOf that reads through
+// the *current* view's seats (characters are dealt once and held for the
+// whole game, but the resolver still needs the live view to know who is
+// in which seat) — see state.ts's useGame, which keeps a ref to the latest
+// view and refreshes it before every narratorRef.current.update() call.
 export class Narrator {
   private started = false;
   private discardSeen = 0;
   private prevPendingTo: string | null = null;
   private prevResolution: { id: number; label: string }[] = [];
 
-  constructor(private cardLabel: (c: CardInstance) => string) {}
+  constructor(
+    private cardLabel: (c: CardInstance) => string,
+    private nameOf: (id: PlayerId) => string = (id) => id,
+  ) {}
 
   update(v: PlayerView): string[] {
     const lines: string[] = [];
@@ -40,8 +54,10 @@ export class Narrator {
     const prevIds = new Set(this.prevResolution.map((p) => p.id));
     v.resolution.forEach((r, i) => {
       if (prevIds.has(r.card.instanceId)) return;
-      const tgt = r.targets.length ? ` -> ${r.targets.join(",")}` : "";
-      lines.push(`>> ${"  ".repeat(i)}resolving: ${this.cardLabel(r.card)} by ${r.playedBy ?? "?"}${tgt}`);
+      const tgt = r.targets.length ? ` -> ${r.targets.map((p) => this.nameOf(p)).join(",")}` : "";
+      lines.push(
+        `>> ${"  ".repeat(i)}resolving: ${this.cardLabel(r.card)} by ${r.playedBy ? this.nameOf(r.playedBy) : "?"}${tgt}`,
+      );
     });
     this.remember(v);
     return lines;

@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import type { ClientMessage, PlayerView, RoomPhase, ServerMessage } from "@opencards/server";
+import type { ClientMessage, PlayerId, PlayerView, RoomPhase, ServerMessage } from "@opencards/server";
 import { clearSession, connect, loadSession, type GameConnection } from "./ws.js";
 import { Narrator } from "./narrate.js";
-import { cardLabel } from "./context.js";
+import { cardLabel, nameResolver } from "./context.js";
 import { t } from "./labels.js";
 
 export type Screen = "home" | "lobby" | "game" | "gameover" | "crashed" | "superseded";
@@ -85,15 +85,30 @@ export function reduce(s: GameState, a: Action): GameState {
   }
 }
 
+// Narrator.nameOf is captured once at construction, but character names
+// come from view.seats which the Narrator doesn't otherwise see per-call.
+// Route nameOf through a mutable ref of the latest view (kept fresh by
+// onMessage below) so every resolving line resolves against live seats —
+// see narrate.ts's doc comment for why this indirection exists instead of
+// passing a fixed name map.
+function makeNarrator(latestView: { current: PlayerView | null }): Narrator {
+  return new Narrator(cardLabel, (id: PlayerId) => {
+    const v = latestView.current;
+    return v ? nameResolver(v)(id) : id;
+  });
+}
+
 // Thin hook: owns the connection, the reducer, and the narration log.
 export function useGame(url: string) {
   const [state, dispatch] = useReducer(reduce, initialState);
   const [log, setLog] = useState<string[]>([]);
   const connRef = useRef<GameConnection | null>(null);
-  const narratorRef = useRef(new Narrator(cardLabel));
+  const latestViewRef = useRef<PlayerView | null>(null);
+  const narratorRef = useRef(makeNarrator(latestViewRef));
 
   const onMessage = (m: ServerMessage): void => {
     if (m.t === "view") {
+      latestViewRef.current = m.view;
       const lines = narratorRef.current.update(m.view);
       if (lines.length) setLog((prev) => [...prev, ...lines]);
     }
@@ -141,7 +156,8 @@ export function useGame(url: string) {
     leave: () => {
       connRef.current?.close();
       connRef.current = null;
-      narratorRef.current = new Narrator(cardLabel);
+      latestViewRef.current = null;
+      narratorRef.current = makeNarrator(latestViewRef);
       setLog([]);
       clearSession();
       dispatch({ t: "local-reset" });

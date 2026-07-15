@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { PlayerView } from "@opencards/server";
-import { cardLabel } from "../context.js";
+import { cardLabel, nameResolver } from "../context.js";
 import { t } from "../labels.js";
 import { CardFace } from "./CardFace.js";
 
 export function ResolutionStage({ view }: { view: PlayerView }) {
   const stack = [...view.resolution].reverse();
+  const nameOf = nameResolver(view);
   return (
     <div className="stage">
       <div className="label">{t("ui.resolving")}</div>
@@ -14,14 +15,14 @@ export function ResolutionStage({ view }: { view: PlayerView }) {
         <div className="resolving" key={r.card.instanceId} style={{ marginLeft: (stack.length - 1 - i) * 14 }}>
           <CardFace card={r.card} small />
           <div className="attr">
-            {cardLabel(r.card)} by <span className="pid">{r.playedBy ?? "?"}</span>
+            {cardLabel(r.card)} by <span className="pid">{r.playedBy ? nameOf(r.playedBy) : "?"}</span>
             {r.targets.length > 0 && (
               <>
                 {" → "}
                 {r.targets.map((p, j) => (
                   <span className="pid" key={p}>
                     {j > 0 ? ", " : ""}
-                    {p}
+                    {nameOf(p)}
                   </span>
                 ))}
               </>

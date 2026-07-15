@@ -33,6 +33,27 @@ describe("Narrator", () => {
     expect(after).toEqual([">> finished: attack!9"]);
   });
 
+  it("web mode: a nameOf constructor arg resolves playedBy/targets to character names in the resolving line", () => {
+    const nameOf = (id: string): string => (id === "seat-0" ? "Warlord" : id === "seat-2" ? "Deflector" : id);
+    const n = new Narrator(label, nameOf);
+    const attack = mkCard(9, "attack");
+    n.update(mkView());
+    const lines = n.update(
+      mkView({ resolution: [{ card: attack, playedBy: "seat-0", targets: ["seat-2"] }] }),
+    );
+    expect(lines).toEqual([">> resolving: attack!9 by Warlord -> Deflector"]);
+  });
+
+  it("identity default (no nameOf arg, e.g. terminal-style construction) still narrates raw seat-N", () => {
+    const n = mkN();
+    const attack = mkCard(9, "attack");
+    n.update(mkView());
+    const lines = n.update(
+      mkView({ resolution: [{ card: attack, playedBy: "seat-0", targets: ["seat-2"] }] }),
+    );
+    expect(lines).toEqual([">> resolving: attack!9 by seat-0 -> seat-2"]);
+  });
+
   it("tags sequence with the previously pending seat", () => {
     const n = mkN();
     n.update(mkView({ pending: { to: "seat-1", question: null } }));

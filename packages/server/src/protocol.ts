@@ -59,6 +59,7 @@ export type ParseResult =
 // render are part of the protocol surface, re-exported here
 export type {
   CardInstance,
+  PlayerId,
   PlayerView,
   Question,
   QuestionContext,

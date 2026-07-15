@@ -27,15 +27,17 @@ describe("GameScreen", () => {
     expect(container.querySelectorAll(".chip:not(.you)").length).toBe(v.seats.length - 1);
     expect(container.querySelector(".stage")).not.toBeNull();
     expect(container.querySelector(".hand-row")).not.toBeNull();
+    expect(container.textContent).not.toMatch(/seat-\d/);
   });
 
-  it("attributes the resolving card from view.resolution", () => {
+  it("attributes the resolving card from view.resolution using character names, not seat-N", () => {
     const v = mkView({
       resolution: [{ card: mkCard(17, "attack", "club", 9), playedBy: "seat-0", targets: ["seat-2"] }],
     });
-    render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
     expect(screen.getByText(/Attack ♣9/)).toBeTruthy();
-    expect(screen.getAllByText(/seat-2/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Deflector/).length).toBeGreaterThan(0); // seat-2's character
+    expect(container.textContent).not.toMatch(/seat-\d/);
   });
 
   it("renders one button per option, no auto-submit, and disables after submit", () => {
@@ -57,17 +59,28 @@ describe("GameScreen", () => {
     expect((screen.getByRole("button", { name: "Pass" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("shows who is being waited for when the question is elsewhere", () => {
+  it("shows who is being waited for when the question is elsewhere, by character name", () => {
     const v = mkView({ pending: { to: "seat-2", question: null } });
-    render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
     expect(screen.getByText(/waiting for/)).toBeTruthy();
-    expect(screen.getAllByText(/seat-2/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Deflector/).length).toBeGreaterThan(0); // seat-2's character
+    expect(container.textContent).not.toMatch(/seat-\d/);
   });
 
-  it("game over shows the winners banner", () => {
+  it("game over shows the winners banner with the character name", () => {
     const v = mkView({ finished: true, winners: ["seat-0"] });
-    render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
     expect(screen.getByText(/Winners/)).toBeTruthy();
+    expect(screen.getAllByText(/Warlord/).length).toBeGreaterThan(0); // seat-0's character
+    expect(container.textContent).not.toMatch(/seat-\d/);
+  });
+
+  it("winners banner shows lobby name alongside the character name when known", () => {
+    const v = mkView({ finished: true, winners: ["seat-0"] });
+    render(<GameScreen view={v} names={new Map([[0, "agy"]])} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    const banner = screen.getByText(/Winners/).closest(".banner")!;
+    expect(banner.textContent).toContain("agy");
+    expect(banner.textContent).toContain("Warlord");
   });
 
   it("clicking a hand card then a target chip answers with the matching option", () => {
@@ -91,10 +104,13 @@ describe("GameScreen", () => {
   });
 
   it("derives ring order from the seat field, not seats array order", () => {
-    const mk = (n: number) => ({
+    // characters are dealt unique per player (locked decision), so distinct
+    // character ids double as the order fingerprint now that chips no
+    // longer render the raw seat-N id
+    const mk = (n: number, characterId: string) => ({
       player: `seat-${n}`,
       seat: n,
-      character: { id: "warlord", maxHp: 4 },
+      character: { id: characterId, maxHp: 4 },
       hp: 4,
       maxHp: 4,
       alive: true,
@@ -105,12 +121,16 @@ describe("GameScreen", () => {
     });
     // you = seat 1 (middle); array deliberately shuffled — the view contract
     // says array order carries no meaning, only the seat field does
-    const v = mkView({ you: "seat-1", seats: [mk(0), mk(2), mk(1)] });
+    const v = mkView({
+      you: "seat-1",
+      seats: [mk(0, "warlord"), mk(2, "deflector"), mk(1, "abstainer")],
+    });
     const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
     const chips = [...container.querySelectorAll(".chip:not(.you)")];
     expect(chips.length).toBe(2);
-    expect(chips[0]!.textContent).toContain("seat-2");
-    expect(chips[1]!.textContent).toContain("seat-0");
+    expect(chips[0]!.textContent).toContain("Deflector"); // seat-2
+    expect(chips[1]!.textContent).toContain("Warlord"); // seat-0
+    expect(container.textContent).not.toMatch(/seat-\d/);
   });
 
   it("ignores chip clicks while the answer is submitted", () => {
