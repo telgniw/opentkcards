@@ -11,3 +11,6 @@ packages/server/replays/
 
 # label-pack drop-in (manual workaround, never committed)
 packages/web-client/public/labels.json
+
+# bridge scratch (agent seat mirror files; never committed)
+/.bridge/
