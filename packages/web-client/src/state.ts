@@ -66,7 +66,14 @@ export function reduce(s: GameState, a: Action): GameState {
     case "superseded":
       return { ...s, screen: "superseded" };
     case "error":
-      return { ...s, error: a.message, submittedQuestionId: null };
+      // room-crashed is terminal: the server closes our socket next, so
+      // park on the crashed screen (session clearing is useGame's job)
+      return {
+        ...s,
+        error: a.message,
+        submittedQuestionId: null,
+        screen: a.code === "room-crashed" ? "crashed" : s.screen,
+      };
     case "local-submitted":
       return { ...s, submittedQuestionId: a.questionId };
     case "local-drop":
@@ -90,17 +97,31 @@ export function useGame(url: string) {
       const lines = narratorRef.current.update(m.view);
       if (lines.length) setLog((prev) => [...prev, ...lines]);
     }
+    if (m.t === "error" && m.code === "room-crashed") {
+      clearSession(); // the room is gone; stop auto-resume from chasing it
+    }
     dispatch(m);
   };
 
   const ensure = (resume: boolean): GameConnection => {
-    connRef.current ??= connect({ url, resume, onMessage, onDrop: () => dispatch({ t: "local-drop" }) });
+    connRef.current ??= connect({
+      url,
+      resume,
+      onMessage,
+      onDrop: () => {
+        connRef.current = null; // next user action reconnects instead of queueing
+        dispatch({ t: "local-drop" });
+      },
+    });
     return connRef.current;
   };
 
   useEffect(() => {
     if (loadSession()) ensure(true); // tab refresh: resume silently
-    return () => connRef.current?.close();
+    return () => {
+      connRef.current?.close();
+      connRef.current = null; // remount (StrictMode, react-refresh) reconnects
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

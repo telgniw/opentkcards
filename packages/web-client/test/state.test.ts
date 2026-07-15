@@ -72,4 +72,41 @@ describe("reduce", () => {
     const s = reduce(initialState, room);
     expect(seatNames(s.room).get(0)).toBe("yi");
   });
+
+  it("a room-crashed error parks the client on the crashed screen", () => {
+    let s = reduce(initialState, welcome);
+    s = reduce(s, { t: "view", view: mkView() });
+    s = reduce(s, { t: "local-submitted", questionId: "q7" });
+    s = reduce(s, { t: "error", code: "room-crashed", message: "room crashed" });
+    expect(s.screen).toBe("crashed");
+    expect(s.error).toBe("room crashed");
+    expect(s.submittedQuestionId).toBeNull();
+  });
+
+  it("welcome after resume does not yank an in-game client back to lobby", () => {
+    let s = reduce(initialState, welcome);
+    s = reduce(s, { t: "view", view: mkView() });
+    expect(s.screen).toBe("game");
+    s = reduce(s, welcome); // resume re-sends welcome
+    expect(s.screen).toBe("game");
+    expect(s.code).toBe("AB12");
+  });
+
+  it("room-state phases playing and finished leave game screens alone", () => {
+    let s = reduce(initialState, welcome);
+    s = reduce(s, { t: "view", view: mkView() });
+    s = reduce(s, { ...room, phase: "playing" });
+    expect(s.screen).toBe("game");
+    s = reduce(s, { t: "view", view: mkView({ finished: true, winners: ["seat-0"] }) });
+    s = reduce(s, { ...room, phase: "finished" });
+    expect(s.screen).toBe("gameover");
+  });
+
+  it("a view clears a prior error", () => {
+    let s = reduce(initialState, welcome);
+    s = reduce(s, { t: "error", code: "not-your-question", message: "not yours" });
+    expect(s.error).toBe("not yours");
+    s = reduce(s, { t: "view", view: mkView() });
+    expect(s.error).toBeNull();
+  });
 });
