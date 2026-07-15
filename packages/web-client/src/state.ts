@@ -125,7 +125,9 @@ export function useGame(url: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const send = (m: ClientMessage): void => ensure(false).send(m);
+  // resume-if-session: after a drop this rejoins a still-live room; with
+  // no stored session ws.ts opens plain (resume gates on session !== null)
+  const send = (m: ClientMessage): void => ensure(true).send(m);
   return {
     state,
     log,
