@@ -213,4 +213,31 @@ describe("GameScreen", () => {
     fireEvent.click(btn);
     expect(onAnswer).toHaveBeenCalledWith("q3", "o1");
   });
+
+  // CL9-label: server-built choice menus (damage-redirect transfer target,
+  // give-card receivers) label options "seat.<playerId>" — the option
+  // button must resolve that to the seat's character name, same as every
+  // other player reference in this client, not the raw seat id.
+  it("resolves a seat.<id> option label to the seat's character name, not the raw id", () => {
+    const onAnswer = vi.fn();
+    const q = {
+      id: "q4",
+      to: "seat-0",
+      kind: "choose",
+      prompt: "q.pick-transfer-target",
+      options: [
+        { id: "seat-2", label: "seat.seat-2", action: { type: "choose" as const, value: "seat-2" } },
+      ],
+    };
+    const v = mkView({ pending: { to: "seat-0", question: q } });
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={onAnswer} />);
+    // scoped to the prompt's own options — the opponent ring also renders a
+    // "Deflector" chip (an unrelated button), so an unscoped role query
+    // would match that instead of the option under test
+    const btn = container.querySelector(".prompt .options button") as HTMLButtonElement;
+    expect(btn.textContent).toContain("Deflector"); // seat-2's character
+    expect(container.textContent).not.toMatch(/seat-\d/);
+    fireEvent.click(btn);
+    expect(onAnswer).toHaveBeenCalledWith("q4", "seat-2");
+  });
 });

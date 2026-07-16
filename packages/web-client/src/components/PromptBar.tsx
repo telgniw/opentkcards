@@ -10,8 +10,8 @@ export function PromptBar({ view, submitted, error, selectedCard, onAnswer }: {
   onAnswer: (questionId: string, optionId: string) => void;
 }) {
   const pending = view.pending;
-  const nameOf = nameResolver(view);
   if (!pending) return null;
+  const nameOf = nameResolver(view);
   const q = pending.question;
   if (!q) {
     return (
@@ -36,7 +36,11 @@ export function PromptBar({ view, submitted, error, selectedCard, onAnswer }: {
             o.action.card === selectedCard;
           return (
             <button key={o.id} disabled={disabled} className={involves ? "highlight" : ""} onClick={() => onAnswer(q.id, o.id)}>
-              {t(o.label)}
+              {o.label.startsWith("seat.") ? (
+                <span className="pid">{nameOf(o.label.slice("seat.".length))}</span>
+              ) : (
+                t(o.label)
+              )}
               {detail ? ` (${detail})` : ""}
             </button>
           );
