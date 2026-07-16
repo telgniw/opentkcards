@@ -35,6 +35,46 @@ describe("deck bijection", () => {
     });
     for (const def of baseSet.cards!) expect(def.copies).toBe(COPIES[def.id]);
   });
+
+  it("pins the exact suit/rank multiset per def", () => {
+    const table = Object.fromEntries(
+      Object.entries(COPIES).map(([id, list]) => [
+        id,
+        [...list].map((c) => `${c.suit}${c.rank}`).sort(),
+      ]),
+    );
+    expect(table).toEqual({
+      attack: [
+        "club10", "club3", "club4", "club8", "club9",
+        "diamond6", "diamond8", "diamond9",
+        "heart10", "heart11", "heart4",
+        "spade3", "spade4", "spade5", "spade8", "spade9",
+      ],
+      dodge: [
+        "diamond10", "diamond11", "diamond2", "diamond3", "diamond4", "diamond5", "diamond7",
+        "heart13", "heart2", "heart8",
+      ],
+      heal: ["diamond12", "heart12", "heart3", "heart6", "heart7", "heart9"],
+      "trick-negate": ["club11", "diamond13", "spade11"],
+      "draw-two": ["club13", "club7", "heart5"],
+      "forced-discard": ["club6", "spade12", "spade2"],
+      "card-theft": ["club12", "spade10", "spade13"],
+      duel: ["club1", "spade1"],
+      "mass-attack-melee": ["spade7"],
+      "mass-attack-ranged": ["heart1"],
+      "weapon-range-2": ["spade6"],
+      "armor-black-guard": ["club2"],
+      "mount-plus-one": ["club5"],
+      "mount-minus-one": ["diamond1"],
+    });
+  });
+
+  it("pins the rank domain to 1..13", () => {
+    for (const c of Object.values(COPIES).flat()) {
+      expect(c.rank).toBeGreaterThanOrEqual(1);
+      expect(c.rank).toBeLessThanOrEqual(13);
+    }
+  });
 });
 
 describe("attack and dodge", () => {
