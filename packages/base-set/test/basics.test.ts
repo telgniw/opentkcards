@@ -36,6 +36,10 @@ describe("deck bijection", () => {
     for (const def of baseSet.cards!) expect(def.copies).toBe(COPIES[def.id]);
   });
 
+  // suit assignment is gameplay-relevant, not cosmetic: hearts in hand feed
+  // the damage-redirect skill, and spade/club attacks are voided by
+  // black-guard armor. a break here must be resolved by checking deck.ts
+  // intent, not by re-pasting the new actual values.
   it("pins the exact suit/rank multiset per def", () => {
     const table = Object.fromEntries(
       Object.entries(COPIES).map(([id, list]) => [
@@ -70,10 +74,11 @@ describe("deck bijection", () => {
   });
 
   it("pins the rank domain to 1..13", () => {
-    for (const c of Object.values(COPIES).flat()) {
-      expect(c.rank).toBeGreaterThanOrEqual(1);
-      expect(c.rank).toBeLessThanOrEqual(13);
-    }
+    const bad = Object.values(COPIES)
+      .flat()
+      .filter((c) => c.rank < 1 || c.rank > 13)
+      .map((c) => `${c.suit}${c.rank}`);
+    expect(bad).toEqual([]);
   });
 });
 
