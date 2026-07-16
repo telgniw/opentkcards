@@ -58,6 +58,7 @@ describe("claim-source-card", () => {
       { hand: ["attack:heart:4", "dodge"], equipment: ["weapon-range-2"] },
       { character: CHARACTER.schemer },
     ]);
+    const attackCard = s.g.state.players[0]!.hand.find((c) => c.defId === "attack")!;
     s.play("p1", "attack", "p2");
     s.pass("p2"); // decline dodge -> 1 damage
     expect(s.q().kind).toBe("skill-offer");
@@ -65,6 +66,10 @@ describe("claim-source-card", () => {
     s.choose("p2", "yes");
     const zoneQ = s.q();
     expect(zoneQ.kind).toBe("choose");
+    // the zone pick names the damaging card, mirroring forced-discard's
+    // pick, so clients can show "picking a card because of the attack"
+    expect(zoneQ.context?.card?.instanceId).toBe(attackCard.instanceId);
+    expect(zoneQ.context?.card?.defId).toBe("attack");
     expect(zoneQ.options.some((o) => o.id === "hand")).toBe(true);
     expect(zoneQ.options.some((o) => o.id.startsWith("equip:"))).toBe(true);
     s.choose("p2", "hand");
