@@ -4,14 +4,17 @@ import { t } from "../labels.js";
 
 type Seat = PlayerView["seats"][number];
 
-export function SeatChip({ seat, name, acting, you, onPick }: {
+export function SeatChip({ seat, name, acting, you, onPick, connected = true }: {
   seat: Seat;
   name?: string;
   acting: boolean;
   you: boolean;
   onPick?: () => void;
+  connected?: boolean;
 }) {
-  const cls = ["chip", acting ? "acting" : "", seat.alive ? "" : "dead", you ? "you" : ""].filter(Boolean).join(" ");
+  const cls = ["chip", acting ? "acting" : "", seat.alive ? "" : "dead", you ? "you" : "", connected ? "" : "offline"]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className={cls} onClick={onPick} role={onPick ? "button" : undefined}>
       <div>
@@ -27,6 +30,7 @@ export function SeatChip({ seat, name, acting, you, onPick }: {
         {t("ui.role")} {seat.role ? t(`role.${seat.role}`) : "?"}
         {!seat.alive && <b className="dead-tag"> {t("ui.dead")}</b>}
         {acting && <b className="acting-tag"> {t("ui.acting")}</b>}
+        {!connected && <b className="offline-tag"> {t("ui.offline")}</b>}
       </div>
       {seat.equipment.length > 0 && <div className="eq">{seat.equipment.map(cardLabel).join(", ")}</div>}
       {seat.delayed.length > 0 && <div className="eq">⌛ {seat.delayed.map(cardLabel).join(", ")}</div>}

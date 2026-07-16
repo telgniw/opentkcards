@@ -8,10 +8,11 @@ import { PromptBar } from "../components/PromptBar.js";
 import { ResolutionStage } from "../components/ResolutionStage.js";
 import { SeatChip } from "../components/SeatChip.js";
 
-export function GameScreen({ view, code, names, log, submitted, error, onAnswer, onLeave }: {
+export function GameScreen({ view, code, names, connected, log, submitted, error, onAnswer, onLeave }: {
   view: PlayerView;
   code?: string | null;
   names: Map<number, string>;
+  connected?: Map<number, boolean>;
   log: string[];
   submitted: string | null;
   error: string | null;
@@ -27,6 +28,9 @@ export function GameScreen({ view, code, names, log, submitted, error, onAnswer,
   const others = [...seats.slice(meIdx + 1), ...seats.slice(0, meIdx)];
   const q = view.pending?.question ?? null;
   const nameOf = nameResolver(view);
+  // absent entries (no room-state yet, or tests that omit the prop) default
+  // connected -- only an explicit false should show the offline badge
+  const isConnected = (seat: number): boolean => connected?.get(seat) ?? true;
 
   // a redrawn card could reuse an instanceId; never let an old selection
   // silently re-arm against a new hand
@@ -65,6 +69,7 @@ export function GameScreen({ view, code, names, log, submitted, error, onAnswer,
             name={names.get(s.seat)}
             acting={view.turn?.active === s.player}
             you={false}
+            connected={isConnected(s.seat)}
             onPick={() => pickTarget(s.player)}
           />
         ))}
@@ -91,7 +96,7 @@ export function GameScreen({ view, code, names, log, submitted, error, onAnswer,
       )}
       {!view.finished && <PromptBar view={view} submitted={submitted} error={error} selectedCard={selectedCard} onAnswer={answer} />}
       <div className="bottom">
-        <SeatChip seat={me} name={names.get(me.seat)} acting={view.turn?.active === me.player} you />
+        <SeatChip seat={me} name={names.get(me.seat)} acting={view.turn?.active === me.player} you connected={isConnected(me.seat)} />
         <HandRow hand={view.yourHand} selected={selectedCard} onSelect={setSelectedCard} />
         <button className="leave" onClick={() => { if (window.confirm(`${t("ui.leave")}?`)) onLeave(); }}>{t("ui.leave")}</button>
       </div>

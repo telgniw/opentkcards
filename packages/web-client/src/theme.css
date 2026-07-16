@@ -45,11 +45,13 @@ body {
 .chip.acting { border-color: #ffb1b8; border-width: 1.5px; background: #5a5460; }
 .chip.you { border-color: var(--id-blue); }
 .chip.dead { opacity: 0.45; }
+.chip.offline { border-style: dashed; }
 .chip .hp { color: var(--hp); }
 .chip .hp-empty { color: var(--hp); opacity: 0.35; }
 .chip .eq { font-size: 11px; opacity: 0.8; }
 .acting-tag { color: var(--acting); }
 .dead-tag { opacity: 0.9; }
+.offline-tag { opacity: 0.65; }
 
 .card-face { width: 108px; height: 152px; border-radius: 8px; background: var(--card-face); color: var(--card-ink); border: 1px solid #9aa0ac; box-shadow: 0 3px 10px rgb(0 0 0 / 0.3); position: relative; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; overflow: hidden; }
 .card-face.small { width: 76px; height: 106px; }

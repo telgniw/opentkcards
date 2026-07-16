@@ -1,5 +1,5 @@
 import { t } from "./labels.js";
-import { seatNames, useGame } from "./state.js";
+import { seatConnected, seatNames, useGame } from "./state.js";
 import { GameScreen } from "./screens/GameScreen.js";
 import { HomeScreen } from "./screens/HomeScreen.js";
 import { LobbyScreen } from "./screens/LobbyScreen.js";
@@ -16,7 +16,7 @@ export function App() {
     case "game":
     case "gameover":
       return s.view ? (
-        <GameScreen view={s.view} code={s.code} names={seatNames(s.room)} log={g.log} submitted={s.submittedQuestionId} error={s.error} onAnswer={g.answer} onLeave={g.leave} />
+        <GameScreen view={s.view} code={s.code} names={seatNames(s.room)} connected={seatConnected(s.room)} log={g.log} submitted={s.submittedQuestionId} error={s.error} onAnswer={g.answer} onLeave={g.leave} />
       ) : null;
     case "crashed":
       return (

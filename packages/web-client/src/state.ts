@@ -43,6 +43,12 @@ export const initialState: GameState = {
 export const seatNames = (room: RoomInfo | null): Map<number, string> =>
   new Map((room?.players ?? []).map((p) => [p.seat, p.name]));
 
+// room-state (RoomSeatInfo, keyed by seat index) is the only source of
+// connected; the in-game view has no notion of it, so this must be threaded
+// in from state.room alongside seatNames rather than derived from view.seats
+export const seatConnected = (room: RoomInfo | null): Map<number, boolean> =>
+  new Map((room?.players ?? []).map((p) => [p.seat, p.connected]));
+
 export function reduce(s: GameState, a: Action): GameState {
   switch (a.t) {
     case "welcome":

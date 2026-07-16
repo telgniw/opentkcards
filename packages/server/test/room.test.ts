@@ -185,6 +185,45 @@ describe("Room game", () => {
     }
   });
 
+  it("a seat disconnects mid-game with a pending question: room-state tells the other seat it's offline, and the fallback answers so the game proceeds", async () => {
+    vi.useFakeTimers();
+    try {
+      const room = new Room("AAAAA", 4, testRoomOptions(dir(), { graceMs: 100 }));
+      const host = new FakeConnection();
+      const guest = new FakeConnection();
+      room.join("host", host);
+      room.join("guest", guest);
+      room.startGame(host);
+
+      // drive until one of the two human seats has a pending question
+      // addressed to it (a bot's turn shows question:null on both views)
+      while (!host.last("view")?.view.pending?.question && !guest.last("view")?.view.pending?.question)
+        await vi.advanceTimersByTimeAsync(0);
+
+      const waiting = host.last("view")?.view.pending?.question ? host : guest;
+      const staying = waiting === host ? guest : host;
+      const waitingName = waiting === host ? "host" : "guest";
+      const waitingSeat = staying.last("room-state")!.players.find((p) => p.name === waitingName)!.seat;
+
+      room.disconnect(waiting);
+
+      // (a) a fresh room-state, broadcast to the still-connected seat,
+      // reports the disconnected seat as offline
+      const rs = staying.last("room-state")!;
+      expect(rs.players.find((p) => p.seat === waitingSeat)?.connected).toBe(false);
+
+      // (b) past grace, the fallback answers the in-flight question and the
+      // drive loop keeps going -- no resume needed, so the game runs to
+      // completion on the fallback plus the remaining human plus the bots
+      await vi.advanceTimersByTimeAsync(100);
+      await autoplay(room, staying, 3);
+      await room.done;
+      expect(room.phase).toBe("finished");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("resume with a bad token is rejected; duplicate resume supersedes the old socket", () => {
     const room = new Room("AAAAA", 4, testRoomOptions(dir()));
     const a = new FakeConnection();

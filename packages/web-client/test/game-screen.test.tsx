@@ -165,6 +165,16 @@ describe("GameScreen", () => {
     expect(container.querySelector(".room-code")).toBeNull();
   });
 
+  it("SeatChip shows the offline badge when its connected prop is false, and not when true", () => {
+    const v = mkView();
+    const connected = new Map([[0, true], [2, false]]);
+    const { container } = render(<GameScreen view={v} names={new Map()} connected={connected} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    const meChip = container.querySelector(".chip.you")!;
+    const opponentChip = container.querySelector(".chip:not(.you)")!;
+    expect(meChip.textContent).not.toMatch(/offline/);
+    expect(opponentChip.textContent).toMatch(/offline/);
+  });
+
   it("asks for confirmation before leaving", () => {
     const onLeave = vi.fn();
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
