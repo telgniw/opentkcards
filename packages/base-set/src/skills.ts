@@ -66,7 +66,7 @@ export const skills: SkillDef[] = [
               if (ctx.equipmentOf(source).some((c) => c.instanceId === instanceId))
                 ctx.moveCards([instanceId], { zone: "equipment", owner: source }, { zone: "hand", owner: ctx.owner }, "claim-source-card");
             },
-            { source: ctx.owner, targets: [source] },
+            { card: ctx.damage!.card, source: ctx.owner, targets: [source] },
           );
         },
       },
