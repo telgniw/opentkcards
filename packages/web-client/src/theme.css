@@ -48,18 +48,28 @@ body {
 .acting-tag { color: var(--acting); }
 .dead-tag { opacity: 0.9; }
 
-.card-face { width: 108px; height: 152px; border-radius: 8px; background: var(--card-face); color: var(--card-ink); border: 1px solid #9aa0ac; box-shadow: 0 3px 10px rgb(0 0 0 / 0.3); position: relative; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+.card-face { width: 108px; height: 152px; border-radius: 8px; background: var(--card-face); color: var(--card-ink); border: 1px solid #9aa0ac; box-shadow: 0 3px 10px rgb(0 0 0 / 0.3); position: relative; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; overflow: hidden; }
 .card-face.small { width: 76px; height: 106px; }
 .card-face .corner { position: absolute; top: 4px; left: 6px; font-size: 13px; font-weight: bold; line-height: 1.05; text-align: center; }
 .card-face .corner.red { color: var(--suit-red); }
 .card-face .corner.black { color: #23252a; }
-.card-face .card-name { margin: 8px 26px 0; font-size: 13px; font-weight: bold; letter-spacing: 2px; border-bottom: 1px solid #b3a381; text-align: center; }
-.card-face .card-art { flex: 1; display: flex; align-items: center; justify-content: center; }
+/* Fixed-height band (spec CL7): a name renders on 0-4 lines depending on
+   pack/language, so it gets a hard height + overflow:hidden — the band
+   occupies the same vertical space regardless of content, and long/CJK
+   names wrap within the band instead of pushing the icon down. Side
+   margins keep clear of the corner (.corner sits top-left, absolute). */
+.card-face .card-name { height: 28px; margin: 8px 26px 0; font-size: 12px; font-weight: bold; letter-spacing: 1px; line-height: 14px; border-bottom: 1px solid #b3a381; text-align: center; display: flex; align-items: center; justify-content: center; overflow: hidden; word-break: break-word; overflow-wrap: anywhere; }
+.card-face.small .card-name { height: 20px; margin: 4px 14px 0; font-size: 9px; letter-spacing: 0.5px; line-height: 10px; }
+.card-face .card-art { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .card-icon { width: 44px; height: 44px; }
 .card-face.small .card-icon { width: 30px; height: 30px; }
 .card-icon path { stroke: var(--card-ink); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.card-face .card-text { font-size: 9px; text-align: center; margin: 0 8px 7px; border-top: 1px solid #b3a381; padding-top: 4px; color: #5a5e68; line-height: 1.3; }
+/* Fixed-height band, same reasoning as .card-name: rules text ranges from
+   ~35 to ~71 chars across the base set, so it is clamped to 4 lines and
+   clipped rather than left to size the card. */
+.card-face .card-text { height: 52px; font-size: 9px; text-align: center; margin: 0 8px 7px; border-top: 1px solid #b3a381; padding-top: 4px; color: #5a5e68; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 .card-face.small .card-text { display: none; }
+.card-face.small .corner { top: 3px; left: 4px; font-size: 10px; }
 
 .hand-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .hand-card { cursor: pointer; }
