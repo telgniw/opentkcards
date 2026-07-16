@@ -11,7 +11,10 @@ export { makeHiddenRolesMode, DEFAULT_ROLE_TABLE } from "./mode.js";
 
 export const baseSet: ContentModule = {
   id: "base-set",
-  version: "0.0.3",
+  // bump whenever replay-relevant behavior changes (a shifted sim
+  // determinism golden is the tell) — the replay version gate compares
+  // this against stored artifacts
+  version: "0.0.4",
   cards: [...basics, ...tricks, ...equipment],
   skills: [blackGuardSkill, ...skills],
   characters,
