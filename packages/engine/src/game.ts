@@ -148,6 +148,10 @@ export class Game {
       question.options.length
     )
       throw new Error("invariant: duplicate option id");
+    if (question.context) {
+      if (question.context.targets) Object.freeze(question.context.targets);
+      Object.freeze(question.context);
+    }
     this.pendingQ = { frame, question };
     this._emit({ t: "question-asked", question });
   }

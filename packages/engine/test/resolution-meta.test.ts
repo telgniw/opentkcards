@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEvent, initialState } from "../src/state.js";
+import { applyEvent, checkInvariants, initialState } from "../src/state.js";
 import { seedRng } from "../src/rng.js";
 import type { CardInstance } from "../src/events.js";
 import { buildView } from "../src/view.js";
@@ -50,6 +50,13 @@ describe("resolutionMeta", () => {
     applyEvent(s, { t: "card-played", player: "a", card: 1, defId: "x-card", targets });
     targets.push("a");
     expect(s.resolutionMeta[1]!.targets).toEqual(["b"]);
+  });
+
+  it("rejects an entry for a card that is not in the resolution zone", () => {
+    const s = freshState();
+    applyEvent(s, { t: "cards-moved", cards: [1], from: { zone: "draw" }, to: { zone: "hand", owner: "a" }, reason: "draw" });
+    s.resolutionMeta[1] = { playedBy: "a", targets: [] };
+    expect(() => checkInvariants(s)).toThrow(/resolutionMeta/);
   });
 });
 
