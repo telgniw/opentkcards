@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
-import type { ContentModule } from "../src/index.js";
+import type { ContentModule, PlayerId } from "../src/index.js";
 import { fixtures } from "./fixtures.js";
 
 function newGame(seed: number) {
@@ -132,6 +132,80 @@ describe("card play", () => {
       return;
     }
     throw new Error("no seed under 500 gives p1 both fx-draw2 copies");
+  });
+});
+
+describe("target enumeration order", () => {
+  // "play" only: no draw/discard phases, so hands never grow and every seat
+  // gets exactly one play-phase-action question per turn — passing pops
+  // straight to the next seat, with no card played.
+  const playOnlyMode: ContentModule = {
+    id: "play-only",
+    version: "0.0.0",
+    cards: [],
+    characters: [],
+    modes: [
+      {
+        id: "play-only-mode",
+        seats: { min: 2, max: 8 },
+        setup: () => {},
+        phases: [{ id: "play", run: (ctx, p) => ctx.playLoop(p) }],
+        onDeath: () => null,
+      },
+    ],
+  };
+
+  function newGame4(seed: number): Game {
+    return Game.create({
+      content: [fixtures, playOnlyMode],
+      mode: "play-only-mode",
+      players: ["p1", "p2", "p3", "p4"].map((id) => ({
+        id,
+        character: "fx-vanilla",
+      })),
+      seed,
+    });
+  }
+
+  // pass every seat before `active`; valid only while nobody has played yet,
+  // so each pass pops that seat's sole play-phase question and TurnDirector
+  // advances straight to the next alive seat
+  function advanceTo(g: Game, active: PlayerId): void {
+    while (g.pending!.to !== active) {
+      const pass = g.pending!.options.find((o) => o.id === "pass")!;
+      g.submit({
+        player: g.pending!.to,
+        questionId: g.pending!.id,
+        optionId: pass.id,
+      });
+    }
+  }
+
+  // find a seed where `seatId` still holds an fx-gift once it is their turn
+  function gameAtSeatWithGift(seatId: PlayerId): Game {
+    for (let seed = 1; seed < 500; seed++) {
+      const g = newGame4(seed);
+      advanceTo(g, seatId);
+      if (g.viewFor(seatId).yourHand.some((c) => c.defId === "fx-gift"))
+        return g;
+    }
+    throw new Error(`no seed under 500 gives ${seatId} an fx-gift on its turn`);
+  }
+
+  it("targets a targeted card clockwise from the current player, not absolute seat order", () => {
+    // current = p3 (seat-2) in a 4-seat game: clockwise order is
+    // seat-3, seat-0, seat-1 => p4, p1, p2 — NOT the absolute p1, p2, p4
+    const g = gameAtSeatWithGift("p3");
+    const giftCard = g
+      .viewFor("p3")
+      .yourHand.find((c) => c.defId === "fx-gift")!;
+    const giftOpts = g.pending!.options.filter(
+      (o) => o.action.type === "play-card" && o.action.card === giftCard.instanceId,
+    );
+    const targets = giftOpts.map(
+      (o) => (o.action as { targets: PlayerId[] }).targets[0],
+    );
+    expect(targets).toEqual(["p4", "p1", "p2"]);
   });
 });
 
