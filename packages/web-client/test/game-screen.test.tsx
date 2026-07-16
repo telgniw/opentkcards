@@ -153,6 +153,18 @@ describe("GameScreen", () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
+  it("shows the room code when provided, so a dropped player can recover it", () => {
+    const v = mkView();
+    const { container } = render(<GameScreen view={v} code="ABCDE" names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    expect(container.querySelector(".room-code")?.textContent).toContain("ABCDE");
+  });
+
+  it("renders no room-code element when the code is not provided", () => {
+    const v = mkView();
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    expect(container.querySelector(".room-code")).toBeNull();
+  });
+
   it("asks for confirmation before leaving", () => {
     const onLeave = vi.fn();
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);

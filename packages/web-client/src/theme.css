@@ -26,6 +26,9 @@ body {
 .error { color: var(--hp); }
 
 .game { display: flex; flex-direction: column; gap: 12px; padding: 12px; min-height: 100vh; }
+/* CL6: a dropped player needs the code to recover the room without asking
+   around; kept subtle (small, dim) so it does not compete with the board */
+.room-code { align-self: flex-end; font-size: 11px; opacity: 0.6; }
 .opponents { display: flex; flex-wrap: wrap; gap: 10px; }
 .middle { display: flex; gap: 12px; flex: 1; min-height: 0; }
 .stage { flex: 1; border: 1px dashed var(--border); border-radius: 8px; padding: 10px; }

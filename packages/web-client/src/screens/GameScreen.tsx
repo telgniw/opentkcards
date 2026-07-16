@@ -8,8 +8,9 @@ import { PromptBar } from "../components/PromptBar.js";
 import { ResolutionStage } from "../components/ResolutionStage.js";
 import { SeatChip } from "../components/SeatChip.js";
 
-export function GameScreen({ view, names, log, submitted, error, onAnswer, onLeave }: {
+export function GameScreen({ view, code, names, log, submitted, error, onAnswer, onLeave }: {
   view: PlayerView;
+  code?: string | null;
   names: Map<number, string>;
   log: string[];
   submitted: string | null;
@@ -51,6 +52,11 @@ export function GameScreen({ view, names, log, submitted, error, onAnswer, onLea
 
   return (
     <div className="game">
+      {code && (
+        <div className="room-code">
+          {t("ui.room-code")}: <span className="pid">{code}</span>
+        </div>
+      )}
       <div className="opponents">
         {others.map((s) => (
           <SeatChip

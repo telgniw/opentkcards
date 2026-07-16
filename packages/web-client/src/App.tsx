@@ -16,7 +16,7 @@ export function App() {
     case "game":
     case "gameover":
       return s.view ? (
-        <GameScreen view={s.view} names={seatNames(s.room)} log={g.log} submitted={s.submittedQuestionId} error={s.error} onAnswer={g.answer} onLeave={g.leave} />
+        <GameScreen view={s.view} code={s.code} names={seatNames(s.room)} log={g.log} submitted={s.submittedQuestionId} error={s.error} onAnswer={g.answer} onLeave={g.leave} />
       ) : null;
     case "crashed":
       return (
