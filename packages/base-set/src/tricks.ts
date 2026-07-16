@@ -8,6 +8,7 @@ import type {
 import { CARD, SKILL } from "./ids.js";
 import { COPIES } from "./deck.js";
 import { ctxHasSkill, queryHasSkill } from "./characters.js";
+import { fromAnchor } from "./order.js";
 
 // Negation guard: each played trick-negate swaps resolve/negated and opens a
 // window over the negation itself. Odd count voids, even restores. Stack
@@ -123,24 +124,18 @@ function sweep(
   );
 }
 
+// self can be dead by resolve time (a before-card-played trigger can kill
+// the caster); fromAnchor's not-found fallback already returns raw seat
+// order in that case — self is already absent from the alive list.
 function othersInSeatOrder(ctx: EffectContext): PlayerId[] {
-  const alive = ctx.alivePlayers();
-  const i = alive.indexOf(ctx.self);
-  // self can be dead by resolve time (a before-card-played trigger can kill
-  // the caster); slicing on indexOf's -1 would duplicate entries, so fall
-  // back to raw seat order — self is already absent from the alive list
-  if (i < 0) return alive;
-  return [...alive.slice(i + 1), ...alive.slice(0, i)];
+  return fromAnchor(ctx.alivePlayers(), ctx.self, true);
 }
 
 // Alive players in turn order starting at the caster (== the current turn
 // player for on-turn tricks). Nullification is asked from the turn player,
 // not seat-0. self absent (already dead) falls back to raw alive order.
 function aliveFromSelf(ctx: EffectContext): PlayerId[] {
-  const alive = ctx.alivePlayers();
-  const i = alive.indexOf(ctx.self);
-  if (i < 0) return alive;
-  return [...alive.slice(i), ...alive.slice(0, i)];
+  return fromAnchor(ctx.alivePlayers(), ctx.self);
 }
 
 export const tricks: CardDef[] = [

@@ -1,5 +1,6 @@
 import type { SkillDef, TriggerContext } from "@opencards/engine";
 import { CARD, SKILL, TRICK_IDS } from "./ids.js";
+import { fromAnchor } from "./order.js";
 
 export const skills: SkillDef[] = [
   {
@@ -116,7 +117,7 @@ export const skills: SkillDef[] = [
             hearts.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
             (cardId) => {
               const instanceId = Number(cardId.slice("card:".length));
-              const receivers = ctx.alivePlayers().filter((p) => p !== ctx.owner);
+              const receivers = fromAnchor(ctx.alivePlayers(), ctx.owner, true);
               ctx.chooseOption(
                 ctx.owner,
                 "q.pick-transfer-target",
@@ -239,7 +240,7 @@ function distributePoint(ctx: TriggerContext, done: () => void): void {
     ctx.chooseOption(
       ctx.owner,
       "q.give-card",
-      ctx.alivePlayers().map((p) => ({ id: p, label: `seat.${p}` })),
+      fromAnchor(ctx.alivePlayers(), ctx.owner).map((p) => ({ id: p, label: `seat.${p}` })),
       (to) => {
         if (to !== ctx.owner)
           ctx.moveCards([instanceId], { zone: "hand", owner: ctx.owner }, { zone: "hand", owner: to }, "distribute");

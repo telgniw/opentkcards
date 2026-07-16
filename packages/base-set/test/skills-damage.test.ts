@@ -95,6 +95,23 @@ describe("draw-two-distribute", () => {
     expect(s.hp("p2")).toBe(2); // prodigy maxHp 3
   });
 
+  it("give-card menu starts with the owner, then rotates clockwise", () => {
+    const s = scenario([
+      { hand: ["attack"] },
+      { character: CHARACTER.prodigy },
+      {},
+      {},
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // decline dodge -> 1 damage
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p2", "yes");
+    const giveQ = s.q();
+    // owner (p2) first, then clockwise: p3, p4, p1 — NOT the absolute-order
+    // p1, p2, p3, p4
+    expect(giveQ.options.map((o) => o.id)).toEqual(["p2", "p3", "p4", "p1"]);
+  });
+
   it("multi-point via a test-only 2-damage card: two separately declinable activations", () => {
     const s = scenario(
       [{ hand: ["test-big-hit"] }, { character: CHARACTER.prodigy }],
@@ -206,6 +223,24 @@ describe("damage-redirect", () => {
     const dmg = s.events().filter((e) => e.t === "damage-applied").at(-1)!;
     expect(dmg).toMatchObject({ source: "p1", target: "p3", amount: 1 });
     expect(s.hand("p3")).toHaveLength(3); // lost hp after damage: maxHp 4 - hp 1
+  });
+
+  it("transfer-target menu rotates clockwise from the owner, not absolute seat order", () => {
+    const s = scenario([
+      { hand: ["attack"] },
+      { character: CHARACTER.deflector, hand: ["heal:heart:3"] },
+      {},
+      {},
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // no dodge card; declines the response window
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p2", "yes");
+    s.answer("p2", (o) => o.label === "card.heal");
+    const targetQ = s.q();
+    // clockwise from owner p2, owner dropped: p3, p4, p1 — NOT the
+    // absolute-order p1, p3, p4
+    expect(targetQ.options.map((o) => o.id)).toEqual(["p3", "p4", "p1"]);
   });
 
   it("offer-time dedup: a declined offer is not re-offered; the second of two deflectors is offered exactly once", () => {

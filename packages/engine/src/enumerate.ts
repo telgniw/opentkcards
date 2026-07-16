@@ -12,6 +12,12 @@ export function enumeratePlayOptions(
   const options: QuestionOption[] = [];
   const hand = player(g.state, self).hand;
   const q = makeRulesQuery(g);
+  // display-only: candidates rotate clockwise starting after self, not
+  // absolute seat order (engine cannot import base-set's shared fromAnchor
+  // helper, so the same rotation is reimplemented locally here)
+  const ps = g.state.players;
+  const si = ps.findIndex((p) => p.id === self);
+  const ordered = [...ps.slice(si + 1), ...ps.slice(0, si)];
   for (const card of hand) {
     const def = g.registry.card(card.defId);
     if (
@@ -29,8 +35,8 @@ export function enumeratePlayOptions(
       });
       continue;
     }
-    for (const cand of g.state.players) {
-      if (!cand.alive || cand.id === self) continue;
+    for (const cand of ordered) {
+      if (!cand.alive) continue;
       if (
         def.targets.filter &&
         !guardContent(def.id, "card-target-filter", () =>
