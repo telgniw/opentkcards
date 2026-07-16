@@ -2,17 +2,16 @@ import type { Suit } from "@opencards/engine";
 import { CARD } from "./ids.js";
 
 // Immutable at runtime: every array (and the COPIES record) is frozen, and
-// elements are Readonly. The arrays keep the loose Copy[] type because the
-// engine's CardDef.copies demands a mutable array TYPE ({ suit; rank }[]);
-// readonly-element properties still assign, readonly arrays would not.
+// elements are Readonly. The engine's CardDef.copies is itself a readonly
+// array of Readonly copies, so no cast is needed here.
 type Copy = Readonly<{ suit: Suit; rank: number }>;
 const c = (suit: Suit, ...ranks: number[]): Copy[] =>
   ranks.map((rank) => ({ suit, rank }));
-const f = (copies: Copy[]): Copy[] => Object.freeze(copies) as Copy[];
+const f = (copies: Copy[]): readonly Copy[] => Object.freeze(copies);
 
 // One standard poker deck, distributed per the approved design spec. Tests
 // assert the bijection (52 unique suit/rank pairs) — edit only with the spec.
-export const COPIES: Readonly<Record<string, Copy[]>> = Object.freeze({
+export const COPIES: Readonly<Record<string, readonly Copy[]>> = Object.freeze({
   [CARD.attack]: f([
     ...c("spade", 3, 4, 5, 8, 9),
     ...c("club", 3, 4, 8, 9, 10),

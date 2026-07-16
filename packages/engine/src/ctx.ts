@@ -14,8 +14,8 @@ import { DamageFrame } from "./damage.js";
 export interface EffectContext {
   readonly self: PlayerId;
   alivePlayers(): PlayerId[];
-  handOf(player: PlayerId): readonly CardInstance[];
-  equipmentOf(player: PlayerId): readonly CardInstance[];
+  handOf(player: PlayerId): readonly Readonly<CardInstance>[];
+  equipmentOf(player: PlayerId): readonly Readonly<CardInstance>[];
   hpOf(player: PlayerId): number;
   distance(from: PlayerId, to: PlayerId): number;
   draw(player: PlayerId, n: number): void;
@@ -72,7 +72,7 @@ export interface DamagePayload {
   applied: boolean; // true iff damage actually landed (after-damage seam)
   // the card whose resolution dealt this damage; carried for content that
   // claims or inspects the causing card
-  card?: CardInstance;
+  card?: Readonly<CardInstance>;
   // set by a redirect trigger together with reassigning target; consumed by
   // content that reacts to redirection (companion draw riders)
   redirected?: { by: PlayerId };
@@ -83,7 +83,7 @@ export interface TriggerContext extends EffectContext {
   damage?: DamagePayload;
   playedCard?: {
     player: PlayerId;
-    card: CardInstance;
+    card: Readonly<CardInstance>;
     targets: PlayerId[];
     // set on after-card-played when a before-card-played trigger cancelled
     // the card (moved it out of resolution before it resolved)

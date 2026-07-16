@@ -159,4 +159,26 @@ describe("content registry", () => {
       { id: "m2", version: "0.1.0" },
     ]);
   });
+
+  it("content-facing card types are readonly (compile-time pins)", () => {
+    const r = buildRegistry([
+      mod({
+        cards: [
+          {
+            id: "fx-a",
+            type: "basic",
+            copies: [{ suit: "spade", rank: 7 }],
+            targets: { count: 0 },
+            resolve: () => {},
+          },
+        ],
+      }),
+    ]);
+    const def = r.card("fx-a");
+    // @ts-expect-error copies is a readonly array of readonly copies
+    def.copies.push({ suit: "spade", rank: 1 });
+    // @ts-expect-error copy elements are readonly
+    def.copies[0]!.rank = 2;
+    expect(def.copies.length).toBeGreaterThan(0);
+  });
 });

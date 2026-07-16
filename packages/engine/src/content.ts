@@ -30,11 +30,15 @@ export type EquipSlot = "weapon" | "armor" | "mount-defense" | "mount-offense";
 export interface CardDef {
   id: string;
   type: "basic" | "trick" | "equipment";
-  copies: { suit: Suit; rank: number }[];
+  copies: readonly Readonly<{ suit: Suit; rank: number }>[];
   targets: TargetSpec;
   // omit for always-playable; return false to hide from play-phase options
   playableWhen?: (q: RulesQuery, player: PlayerId) => boolean;
-  resolve: (ctx: EffectContext, targets: PlayerId[], card: CardInstance) => void;
+  resolve: (
+    ctx: EffectContext,
+    targets: PlayerId[],
+    card: Readonly<CardInstance>,
+  ) => void;
   // meaningful while the card is equipped
   modifiers?: StatModifiers;
   // required for type "equipment" (validated below); ctx.equip uses this to
