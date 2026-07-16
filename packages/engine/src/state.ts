@@ -225,4 +225,10 @@ export function checkInvariants(s: GameState, expected?: Set<number>): void {
     if (p.hp < 0 || p.hp > p.maxHp)
       throw new Error(`invariant: hp out of bounds for ${p.id}`);
   }
+  const resIds = new Set(s.resolution.map((c) => c.instanceId));
+  for (const key of Object.keys(s.resolutionMeta))
+    if (!resIds.has(Number(key)))
+      throw new Error(
+        `invariant violated: resolutionMeta entry ${key} has no card in the resolution zone`,
+      );
 }

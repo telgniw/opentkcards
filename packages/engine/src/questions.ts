@@ -15,6 +15,12 @@ export interface QuestionOption {
 // Display-only context for a pending question: never validated by submit,
 // never persisted in replay artifacts (config + commands only), never read
 // back by the engine. Clients render it; that is its whole job.
+//
+// Contexts are frozen (shallow, plus a frozen `targets` array) at ask time;
+// neither the engine nor content may mutate a context after it has been
+// asked. Views hand out structuredClone copies of the pending question, so
+// consumers holding a view are unaffected by the freeze and remain free to
+// mutate their own copy.
 export interface QuestionContext {
   card?: CardInstance;   // the card this question is about; may already be
                          // in the discard pile (negate chains)

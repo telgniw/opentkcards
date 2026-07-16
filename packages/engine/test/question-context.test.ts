@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bareGame } from "./helpers.js";
 import { ResponseWindowFrame, ChooseFrame } from "../src/respond.js";
-import type { CardInstance } from "../src/events.js";
+import type { CardInstance, GameEvent } from "../src/events.js";
 import { DamageFrame } from "../src/damage.js";
 import { DiscardToLimitFrame } from "../src/turn.js";
 import { fireTriggers } from "../src/triggers.js";
@@ -81,6 +81,37 @@ describe("response-window context", () => {
     const view = g.viewFor("b");
     view.pending!.question!.context!.targets!.push("a");
     expect(g.pending!.context!.targets).toEqual(["b"]);
+  });
+
+  it("freezes the context on the question-asked event so the event log can't be tampered with", () => {
+    const g = bareGame(["a", "b"]);
+    const subject = inst(50, "fx-zap");
+    g._push(
+      new ResponseWindowFrame(
+        {
+          responders: ["b"],
+          accept: (c) => c.defId === "fx-shield",
+          count: 2,
+          prompt: "q.respond-shield",
+          context: { card: subject, source: "a", targets: ["b"] },
+          onPlayed: () => {},
+          onAllDeclined: () => {},
+        },
+        "test",
+      ),
+    );
+    g._pump();
+    const ev = g.eventLog.find(
+      (e): e is Extract<GameEvent, { t: "question-asked" }> =>
+        e.t === "question-asked",
+    );
+    expect(ev).toBeDefined();
+    expect(() => {
+      (ev!.question.context as Record<string, unknown>).source = "tampered";
+    }).toThrow(TypeError);
+    expect(() =>
+      (ev!.question.context!.targets as string[]).push("x"),
+    ).toThrow(TypeError);
   });
 });
 
