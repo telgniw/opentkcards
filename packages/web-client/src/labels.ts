@@ -130,7 +130,9 @@ export function t(key: string): string {
   const v = active[key];
   if (v !== undefined) return v;
   // seat labels are per-player-id and cannot be enumerated statically;
-  // the id itself is the display form (seat ids render blue in the UI)
+  // PromptBar resolves seat.<id> to the character name before calling t(),
+  // so this fallback is a safety net for non-view contexts and the
+  // terminal client, where the raw id is the only display form available
   if (key.startsWith("seat.")) return key.slice("seat.".length);
   if (!warned.has(key)) {
     warned.add(key);
