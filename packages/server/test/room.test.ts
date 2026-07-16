@@ -28,6 +28,20 @@ describe("Room lobby", () => {
     expect(room.join("late", new FakeConnection())).toEqual({ error: "room-full" });
   });
 
+  it("duplicate lobby names get suffixed at join", () => {
+    const room = new Room("AAAAA", 4, testRoomOptions(dir()));
+    const a = new FakeConnection();
+    const b = new FakeConnection();
+    const c = new FakeConnection();
+    const e = new FakeConnection();
+    room.join("player", a);
+    room.join("player", b);
+    room.join("player", c);
+    room.join("distinct", e);
+    const state = e.last("room-state")!;
+    expect(state.players.map((p) => p.name)).toEqual(["player", "player-2", "player-3", "distinct"]);
+  });
+
   it("host leaving in lobby closes the room; guest leaving frees the slot", () => {
     let closed = 0;
     const room = new Room("AAAAA", 4, testRoomOptions(dir(), { onClose: () => closed++ }));
@@ -69,6 +83,18 @@ describe("Room game", () => {
     const stored = JSON.parse(readFileSync(join(d, files[0]!), "utf8"));
     const events = replayArtifact(stored, [baseSet]);
     expect(files[0]).toContain(hashEvents(events)); // filename hash matches replay
+  });
+
+  it("the suffixed lobby name carries into seat assignments at game start", () => {
+    const room = new Room("AAAAA", 4, testRoomOptions(dir()));
+    const host = new FakeConnection();
+    const guest = new FakeConnection();
+    room.join("player", host);
+    room.join("player", guest);
+    room.startGame(host);
+    const state = host.last("room-state")!;
+    const names = state.players.filter((p) => !p.bot).map((p) => p.name).sort();
+    expect(names).toEqual(["player", "player-2"]);
   });
 
   it("views carry resolution entries and contextful response-window questions", async () => {

@@ -66,7 +66,12 @@ export class Room {
       return { error: "wrong-phase" }; // one seat per connection; rejoining your own room is meaningless
     if (this.phase !== "lobby") return { error: "wrong-phase" };
     if (this.members.length >= this.seatCount) return { error: "room-full" };
-    const m: Member = { name, token: newToken(), conn, agent: null, playerId: null };
+    // duplicate lobby names are indistinguishable to other players; suffix
+    // repeats so "player", "player-2", "player-3", ... are unique in-room
+    const taken = new Set(this.members.map((m) => m.name));
+    let unique = name;
+    for (let i = 2; taken.has(unique); i++) unique = `${name}-${i}`;
+    const m: Member = { name: unique, token: newToken(), conn, agent: null, playerId: null };
     this.members.push(m);
     this.broadcastRoomState();
     return { seat: this.members.length - 1, token: m.token };
