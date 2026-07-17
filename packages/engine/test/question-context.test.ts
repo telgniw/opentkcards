@@ -144,7 +144,7 @@ const qcModule: ContentModule = {
   cards: [
     {
       id: "qc-tonic",
-      type: "basic",
+      kind: "basic",
       rescue: true,
       copies: [{ suit: "heart", rank: 3 }],
       targets: { count: 0 },

@@ -217,7 +217,7 @@ describe("RulesQuery gating", () => {
       cards: [
         {
           id: "loc-once",
-          type: "basic",
+          kind: "basic",
           copies: [{ suit: "spade", rank: 1 }, { suit: "spade", rank: 2 }],
           targets: { count: 0 },
           playableWhen: (q, p) => q.usesThisPlayPhase(p, "loc-once") === 0,

@@ -16,7 +16,7 @@ const bombs: ContentModule = {
   cards: [
     {
       id: "fx-bomb",
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "spade", rank: 1 }],
       targets: { count: 0 },
       resolve: () => {
@@ -103,7 +103,7 @@ describe("content error wrapping", () => {
       cards: [
         {
           id: "fx-trap",
-          type: "trick",
+          kind: "trick",
           copies: [{ suit: "club", rank: 1 }],
           targets: { count: 0 },
           resolve: (ctx) => {
@@ -191,7 +191,7 @@ describe("content error wrapping", () => {
       cards: [
         {
           id: "fx-cursed",
-          type: "basic",
+          kind: "basic",
           copies: [{ suit: "spade", rank: 2 }],
           targets: { count: 0 },
           playableWhen: () => {
@@ -226,7 +226,7 @@ describe("content error wrapping", () => {
       cards: [
         {
           id: "fx-bad-aim",
-          type: "basic",
+          kind: "basic",
           copies: [{ suit: "club", rank: 2 }],
           targets: {
             count: 1,

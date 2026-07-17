@@ -10,11 +10,33 @@ describe("roster", () => {
 });
 
 describe("trick-id table", () => {
-  it("TRICK_IDS matches every type-trick card def: no silent drift", () => {
+  it("TRICK_IDS matches every kind-trick card def: no silent drift", () => {
     // a future trick added without a TRICK_IDS entry would silently escape
     // draw-on-trick; pin set equality so it fails here instead
-    const trickDefs = baseSet.cards!.filter((c) => c.type === "trick").map((c) => c.id);
+    const trickDefs = baseSet.cards!.filter((c) => c.kind === "trick").map((c) => c.id);
     expect(new Set(trickDefs)).toEqual(TRICK_IDS);
+  });
+});
+
+describe("card kind", () => {
+  it("pins every def's kind exactly: basic, trick, or equipment", () => {
+    const table = Object.fromEntries(baseSet.cards!.map((c) => [c.id, c.kind]));
+    expect(table).toEqual({
+      attack: "basic",
+      dodge: "basic",
+      heal: "basic",
+      "trick-negate": "trick",
+      "draw-two": "trick",
+      "forced-discard": "trick",
+      "card-theft": "trick",
+      duel: "trick",
+      "mass-attack-melee": "trick",
+      "mass-attack-ranged": "trick",
+      "weapon-range-2": "equipment",
+      "armor-black-guard": "equipment",
+      "mount-plus-one": "equipment",
+      "mount-minus-one": "equipment",
+    });
   });
 });
 

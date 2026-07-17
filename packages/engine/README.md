@@ -17,7 +17,7 @@ const content: ContentModule = {
   cards: [
     {
       id: "draw-two",
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "heart", rank: 1 }, { suit: "heart", rank: 2 }],
       targets: { count: 0 },
       resolve: (ctx) => ctx.draw(ctx.self, 2),
@@ -112,7 +112,7 @@ directly as a test or fallback bot or as a template for real agents.
 
 Four shapes define a content module, mirroring `src/content.ts`:
 
-- CardDef: id, type (basic, trick, or equipment), copies (suit/rank
+- CardDef: id, kind (basic, trick, or equipment), copies (suit/rank
   pairs), targets (a TargetSpec count and optional filter),
   playableWhen (optional legality check), resolve (the effect).
 - SkillDef: id, triggers (a list of TriggerBinding — at a TimingPoint,

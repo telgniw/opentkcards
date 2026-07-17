@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildRegistry, type CharacterDef, type ContentModule } from "../src/content.js";
+import {
+  buildRegistry,
+  type CardDef,
+  type CharacterDef,
+  type ContentModule,
+} from "../src/content.js";
 
 const mod = (over: Partial<ContentModule>): ContentModule => ({
   id: "m1",
@@ -14,7 +19,7 @@ describe("content registry", () => {
         cards: [
           {
             id: "fx-a",
-            type: "basic",
+            kind: "basic",
             copies: [{ suit: "spade", rank: 7 }],
             targets: { count: 0 },
             resolve: () => {},
@@ -38,7 +43,7 @@ describe("content registry", () => {
   it("rejects duplicate ids across modules", () => {
     const c = {
       id: "fx-a",
-      type: "basic" as const,
+      kind: "basic" as const,
       copies: [],
       targets: { count: 0 as const },
       resolve: () => {},
@@ -141,7 +146,7 @@ describe("content registry", () => {
           cards: [
             {
               id: "fx-e",
-              type: "equipment",
+              kind: "equipment",
               slot: "armor",
               copies: [],
               targets: { count: 0 },
@@ -162,7 +167,7 @@ describe("content registry", () => {
           cards: [
             {
               id: "fx-a",
-              type: "basic",
+              kind: "basic",
               copies: [],
               targets: { count: 0 },
               resolve: () => {},
@@ -172,6 +177,30 @@ describe("content registry", () => {
         }),
       ]),
     ).toThrow(/non-equipment card fx-a grants a skill/i);
+  });
+
+  it("rejects a card with an empty kind (untyped content)", () => {
+    // kind is a closed union, so even an "empty" value needs an untyped
+    // cast to construct — mirrors the missing-kind case below
+    const untyped = {
+      id: "fx-a",
+      kind: "",
+      copies: [],
+      targets: { count: 0 },
+      resolve: () => {},
+    } as unknown as CardDef;
+    expect(() => buildRegistry([mod({ cards: [untyped] })])).toThrow(/kind/i);
+  });
+
+  it("rejects a card with a missing kind (untyped content)", () => {
+    // simulates content authored without TS's help, e.g. from JS or JSON
+    const untyped = {
+      id: "fx-a",
+      copies: [],
+      targets: { count: 0 },
+      resolve: () => {},
+    } as unknown as CardDef;
+    expect(() => buildRegistry([mod({ cards: [untyped] })])).toThrow(/kind/i);
   });
 
   it("records module versions in load order", () => {
@@ -188,7 +217,7 @@ describe("content registry", () => {
         cards: [
           {
             id: "fx-a",
-            type: "basic",
+            kind: "basic",
             copies: [{ suit: "spade", rank: 7 }],
             targets: { count: 0 },
             resolve: () => {},

@@ -2,8 +2,8 @@ import type { CardDef, SkillDef } from "@opencards/engine";
 import { CARD, SKILL } from "./ids.js";
 import { COPIES } from "./deck.js";
 
-const equip: Pick<CardDef, "type" | "targets" | "resolve"> = {
-  type: "equipment",
+const equip: Pick<CardDef, "kind" | "targets" | "resolve"> = {
+  kind: "equipment",
   targets: { count: 0 },
   resolve: (ctx, _t, card) => ctx.equip(card),
 };

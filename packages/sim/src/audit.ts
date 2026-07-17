@@ -74,7 +74,7 @@ export function auditArtifact(artifact: ReplayArtifact, content: ContentModule[]
         eventIndex: i,
         player: e.player,
         defId: e.defId,
-        type: game.registry.card(e.defId).type,
+        type: game.registry.card(e.defId).kind,
         card: e.card,
         targets: [...e.targets],
         exit,
