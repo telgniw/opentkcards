@@ -70,8 +70,11 @@ describe("batch", () => {
     // Updated again for Task 13 (attack-divert): the diverter joins the
     // character pool (15 total now), shifting seeded deals for every player
     // count. Interim policy still applies (Task 15 reconciles).
+    // Updated again for Task 14 (attack-toll): the idler joins the character
+    // pool (16 total, FINAL), shifting seeded deals for every player count.
+    // Task 15 reconciles content-driven golden drift.
     expect(report.stats.winsByRole).toEqual({ rebel: 5, leader: 5 });
-    expect(report.stats.avgTurns).toBeCloseTo(31.6, 10);
+    expect(report.stats.avgTurns).toBeCloseTo(32.4, 10);
     // same seed, same report: the whole report object is deterministic
     expect(await runBatch(opts)).toEqual(report);
   });

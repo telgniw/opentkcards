@@ -38,6 +38,7 @@ export const SKILL = {
   lordGuard: "lord-guard",
   rescueBoost: "rescue-boost",
   attackDivert: "attack-divert",
+  attackToll: "attack-toll",
 } as const;
 
 export const CHARACTER = {
@@ -56,6 +57,7 @@ export const CHARACTER = {
   admiral: "admiral",
   sovereign: "sovereign",
   diverter: "diverter",
+  idler: "idler",
 } as const;
 
 export const ROLE = {
@@ -82,3 +84,10 @@ export const TRICK_IDS: ReadonlySet<string> = new Set([
   CARD.massAttackMelee,
   CARD.massAttackRanged,
 ]);
+
+// Every card def whose kind is "basic" (basics.ts). Content code (the
+// idler's attack-toll, Task 14) needs to identify basics by id without
+// importing basics.ts, for the same import-cycle reason TRICK_IDS above
+// exists (skills.ts already imports from ids.ts; basics.ts imports CARD from
+// here too, so ids.ts importing basics.ts back would cycle).
+export const BASIC_IDS: ReadonlySet<string> = new Set([CARD.attack, CARD.dodge, CARD.heal]);

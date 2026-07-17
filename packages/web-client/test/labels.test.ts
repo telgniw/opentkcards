@@ -33,8 +33,9 @@ describe("t", () => {
       "q.pick-replace-judgment", "q.judged-retaliation", "q.pick-discard",
       "q.pick-raid-target", "q.guard-dodge",
       "q.pick-divert-cost", "q.pick-divert-target",
+      "q.attack-toll", "q.pick-toll-cost",
       "opt.yes", "opt.no", "opt.pass", "opt.discard-two", "opt.take-damage",
-      "opt.stop-raid",
+      "opt.stop-raid", "opt.pay-toll", "opt.void-toll",
       "zone.hand",
     ];
     for (const k of wire) expect(EN[k], k).toBeDefined();
@@ -71,6 +72,12 @@ describe("t", () => {
     // character
     expect(EN["skill.attack-divert.offer"]).toBeDefined();
     expect(EN["char.diverter"]).toBeDefined();
+    // Task 14 (idler's attack-toll): FORCED, so — like rescue-boost above —
+    // it carries no .offer key; its choose prompt and option keys are
+    // already covered by the `wire` array above. Plus the new character,
+    // the LAST of the C3 roster.
+    expect(EN["skill.attack-toll"]).toBeDefined();
+    expect(EN["char.idler"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {

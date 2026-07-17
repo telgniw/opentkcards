@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { scenario } from "./scenario.js";
 import { COPIES } from "../src/deck.js";
-import { baseSet, TRICK_IDS } from "../src/index.js";
+import { baseSet, TRICK_IDS, BASIC_IDS } from "../src/index.js";
 
 describe("roster", () => {
   // 10 at the base-set milestone; C3 extends it one character per task
   // starting with avenger (Task 9) — see characters.test.ts for the exact
-  // per-character faction pin this count summarizes.
-  it("is complete at 15 characters", () => {
-    expect(baseSet.characters).toHaveLength(15);
+  // per-character faction pin this count summarizes. Task 14 (idler) is the
+  // LAST of C3's six new characters: 16 FINAL.
+  it("is complete at 16 characters", () => {
+    expect(baseSet.characters).toHaveLength(16);
   });
 });
 
@@ -18,6 +19,15 @@ describe("trick-id table", () => {
     // draw-on-trick; pin set equality so it fails here instead
     const trickDefs = baseSet.cards!.filter((c) => c.kind === "trick").map((c) => c.id);
     expect(new Set(trickDefs)).toEqual(TRICK_IDS);
+  });
+});
+
+describe("basic-id table", () => {
+  it("BASIC_IDS matches every kind-basic card def: no silent drift", () => {
+    // mirrors the TRICK_IDS pin above; the idler's attack-toll (Task 14)
+    // is the first consumer of this set
+    const basicDefs = baseSet.cards!.filter((c) => c.kind === "basic").map((c) => c.id);
+    expect(new Set(basicDefs)).toEqual(BASIC_IDS);
   });
 });
 
