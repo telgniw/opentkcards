@@ -60,6 +60,33 @@ export class CardPlayFrame extends Frame {
   ) {
     super();
   }
+  // Rewrites this play's target list: replaces `from` with `to`. The sole
+  // caller is ctx.retargetPlay (ctx.ts), which ALSO emits the play-retargeted
+  // event for resolutionMeta/replay truth (state.ts's applyEvent) — the two
+  // stay in lockstep because this is their only shared caller. `card` must
+  // match this frame's own currently-resolving card (defensive: reached via
+  // currentPlayFrame, so a mismatch means the caller named the wrong play —
+  // a content bug, not a reachable player action).
+  //
+  // Reassigns `targets` to a NEW array rather than mutating the existing one
+  // in place: the CURRENT on-card-targeted firing's TriggerQueueFrame (see
+  // fireTriggers/ctxFor in triggers.ts) already captured a reference to the
+  // OLD array in its TriggerData when play.ts fired this seam — reassignment
+  // here leaves that captured reference untouched, so a LATER skill in the
+  // SAME queue still evaluates its `when` against the ORIGINAL target list.
+  // This is the pinned ruling for a chained divert (base-set's
+  // attack-divert): a second on-card-targeted producer freshly named as the
+  // target by THIS retarget gets no second look within the same firing —
+  // on-card-targeted fires exactly once per play, full stop. The "resolve"
+  // stage below reads `this.targets` fresh on its own later proceed() tick,
+  // so it picks up the reassignment correctly.
+  retarget(card: number, from: PlayerId, to: PlayerId): void {
+    if (this.card !== card)
+      throw new Error(`retarget: card ${card} is not the play currently on the stack`);
+    if (!this.targets.includes(from))
+      throw new Error(`retarget: ${from} is not a current target of this play`);
+    this.targets = this.targets.map((p) => (p === from ? to : p));
+  }
   proceed(g: Game): void {
     if (this.stage === "start") {
       this.stage = "targeted";

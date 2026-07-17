@@ -51,6 +51,7 @@ export const characters: CharacterDef[] = [
   { id: CHARACTER.raider, maxHp: 4, skills: [SKILL.drawRaid], faction: "north" },
   { id: CHARACTER.admiral, maxHp: 3, skills: [SKILL.drawPlusOne], faction: "east" },
   { id: CHARACTER.sovereign, maxHp: 4, skills: [SKILL.rescueBoost], faction: "east" },
+  { id: CHARACTER.diverter, maxHp: 3, skills: [SKILL.attackDivert], faction: "east" },
 ];
 
 export function characterHasSkill(characterId: string, skillId: string): boolean {

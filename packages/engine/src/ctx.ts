@@ -4,7 +4,7 @@ import type { GameState } from "./state.js";
 import type { QuestionContext } from "./questions.js";
 import { player } from "./state.js";
 import { rngInt, shuffle } from "./rng.js";
-import { effectiveDistance } from "./distance.js";
+import { effectiveDistance, attackRange } from "./distance.js";
 import { effectiveSuit } from "./suit.js";
 import { stateReaders } from "./readers.js";
 import { CardPlayFrame, PlayLoopFrame } from "./play.js";
@@ -20,6 +20,13 @@ export interface EffectContext {
   equipmentOf(player: PlayerId): readonly Readonly<CardInstance>[];
   hpOf(player: PlayerId): number;
   distance(from: PlayerId, to: PlayerId): number;
+  // Effective attack range (base 1, overridden by the max weapon/skill
+  // attackRange contribution) — mirrors RulesQuery.attackRange (query.ts);
+  // content reads distance/range through this facade, never the raw
+  // distance.ts functions directly (see index.ts's export note). First
+  // consumer: base-set's attack-divert (the diverter), gating her own reach
+  // when picking a legal new target for a redirected attack.
+  attackRange(player: PlayerId): number;
   // suit as read through owner's active modifiers (StatModifiers.suitOverride,
   // e.g. base-set's spades-as-hearts); falls through to card.suit when no
   // override matches. For a judgment card, pass the JUDGING player as owner
@@ -57,6 +64,17 @@ export interface EffectContext {
   // window must skip a locked target (base-set's attack resolve) reads this
   // before calling openResponseWindow.
   isResponseLocked(target: PlayerId): boolean;
+  // Rewrites `card`'s target list for the play CURRENTLY mid-resolution:
+  // replaces `from` with `to`, both on the CardPlayFrame still on the stack
+  // (play.ts's CardPlayFrame.retarget — so the RESOLVE stage that runs next
+  // acts on the new target) and in state.resolutionMeta (so a
+  // ResolvingCardView reflects it too), via the play-retargeted event
+  // (events.ts). Valid only while a CardPlayFrame for `card` is still on the
+  // stack; throws otherwise (same posture as lockResponse above). `from`
+  // must be a CURRENT target of that play. Base-set's attack-divert (the
+  // diverter) is the first caller — see CardPlayFrame.retarget for the
+  // single-firing-per-play ruling this enables for a chained divert.
+  retargetPlay(card: number, from: PlayerId, to: PlayerId): void;
   // The CardInstance currently sitting in the resolution zone at this id, or
   // undefined once it has moved elsewhere. inResolution mirrors this as a
   // plain existence check; content that needs to REPORT the card itself
@@ -260,6 +278,7 @@ export function makeEffectContext(
     equipmentOf: (id) => player(g.state, id).equipment,
     hpOf: readers.hpOf,
     distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
+    attackRange: (p) => attackRange(g.state, g.registry, p),
     effectiveSuit: (owner, card) => effectiveSuit(g.state, g.registry, owner, card),
     draw: (id, n) => drawCards(g, id, n),
     dealDamage: (target, amount, opts) =>
@@ -275,6 +294,13 @@ export function makeEffectContext(
       frame.responseLocked.add(target);
     },
     isResponseLocked: (target) => currentPlayFrame(g)?.responseLocked.has(target) ?? false,
+    retargetPlay: (card, from, to) => {
+      const frame = currentPlayFrame(g);
+      if (!frame)
+        throw new Error("retargetPlay: no card play on the stack to retarget");
+      frame.retarget(card, from, to);
+      g._emit({ t: "play-retargeted", card, from, to });
+    },
     resolutionCard: (instanceId) =>
       g.state.resolution.find((c) => c.instanceId === instanceId),
     openResponseWindow: (opts) =>

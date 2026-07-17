@@ -1,4 +1,4 @@
-import type { PlayerId, SkillDef, TriggerContext } from "@opencards/engine";
+import type { PlayerId, QuestionContext, SkillDef, TriggerContext } from "@opencards/engine";
 import { CARD, ROLE, SKILL, TRICK_IDS } from "./ids.js";
 import { fromAnchor } from "./order.js";
 
@@ -568,7 +568,126 @@ export const skills: SkillDef[] = [
     id: SKILL.rescueBoost,
     modifiers: { rescueValueWithSameFaction: { bonus: 1, gateRole: ROLE.leader } },
   },
+  {
+    // Verified classic mechanic (diverter, optional): when she becomes the
+    // SOLE target of ANOTHER player's attack, she may discard one of her
+    // own cards — hand OR equipment, her choice — and transfer the attack
+    // to another player within HER OWN attack range (never the attacker,
+    // never herself). ctx.retargetPlay (ctx.ts) is the T13 engine piece
+    // this skill is the first content consumer of.
+    //
+    // `when` gate mirrors judgment-no-dodge's defensive parity check
+    // (ctx.inResolution): a before-card-played trigger may have already
+    // voided this very attack (e.g. black-guard armor), in which case there
+    // is nothing left to divert. The payable-cards check (hand OR equipment
+    // non-empty) exists so the offer never leads to a zero-option pick —
+    // she cannot invoke a discard-to-pay ability with nothing to discard.
+    //
+    // Legal-new-target reads: ctx.distance(ctx.owner, candidate) <=
+    // ctx.attackRange(ctx.owner) — the DIVERTER's own reach, not the
+    // attacker's — clockwise from her (fromAnchor, dropAnchor, so she is
+    // never her own candidate), filtered to alive players minus the
+    // attacker. Recomputed AFTER the payment (not cached from the `when`
+    // check): discarding her OWN equipment can change her own distance/
+    // range (a mount or weapon), so the candidate list must reflect
+    // whatever she is left holding — mirrors raidTargets' own
+    // recompute-fresh rationale, below. If that leaves nothing (she spent
+    // her own reach away), the divert quietly fizzles rather than asking a
+    // zero-option question — the same defensive posture as
+    // pickTargetCard/raidTargets' own empty-candidate early returns.
+    //
+    // Pick shape (effect): an EXACT pick over her OWN hand AND equipment —
+    // unlike tricks.ts's pickTargetCard, which picks BLIND from an
+    // OPPONENT's hand (she cannot see it) plus exact equipment options; here
+    // every one of her own cards, hand or equipment alike, gets its own
+    // named option (mirrors replace-judgment's hand pick, just extended
+    // with equipment). Then a second pick, ChooseFrame over the legal new
+    // targets; on a choice, ctx.retargetPlay hands the play to the new
+    // target.
+    id: SKILL.attackDivert,
+    triggers: [
+      {
+        at: "on-card-targeted",
+        forced: false,
+        when: (ctx) => {
+          const pc = ctx.playedCard;
+          if (
+            pc === undefined ||
+            pc.card.defId !== CARD.attack ||
+            pc.targets.length !== 1 ||
+            pc.targets[0] !== ctx.owner ||
+            pc.player === ctx.owner ||
+            !ctx.inResolution(pc.card.instanceId) ||
+            (ctx.handOf(ctx.owner).length === 0 && ctx.equipmentOf(ctx.owner).length === 0)
+          )
+            return false;
+          return divertCandidates(ctx, pc.player).length > 0;
+        },
+        effect: (ctx) => {
+          const pc = ctx.playedCard!;
+          const attacker = pc.player;
+          const cardId = pc.card.instanceId;
+          const context: QuestionContext = { card: pc.card, source: attacker, targets: [ctx.owner] };
+          pickOwnCard(ctx, context, (from, instanceId) => {
+            ctx.moveCards([instanceId], from, { zone: "discard" }, "attack-divert-cost");
+            const candidates = divertCandidates(ctx, attacker);
+            if (candidates.length === 0) return; // spent her own reach away: fizzle
+            ctx.chooseOption(
+              ctx.owner,
+              "q.pick-divert-target",
+              candidates.map((p) => ({ id: p, label: `seat.${p}` })),
+              (target) => ctx.retargetPlay(cardId, ctx.owner, target),
+              context,
+            );
+          });
+        },
+      },
+    ],
+  },
 ];
+
+// Legal new targets for the diverter's own retarget: alive players clockwise
+// from her (fromAnchor, dropAnchor — she is never her own candidate), minus
+// the attacker, filtered to HER OWN attack range (see SKILL.attackDivert's
+// doc above for why it's her range, not the attacker's).
+function divertCandidates(ctx: TriggerContext, attacker: PlayerId): PlayerId[] {
+  return fromAnchor(ctx.alivePlayers(), ctx.owner, true).filter(
+    (p) => p !== attacker && ctx.distance(ctx.owner, p) <= ctx.attackRange(ctx.owner),
+  );
+}
+
+// Exact pick over the diverter's OWN hand and equipment (unlike
+// pickTargetCard in tricks.ts, which picks blind from an OPPONENT's hand —
+// she can see her own cards, so every one gets its own option, hand and
+// equipment alike). `cb` receives the picked card's zone (for the caller's
+// moveCards) and its instanceId.
+function pickOwnCard(
+  ctx: TriggerContext,
+  context: QuestionContext,
+  cb: (from: { zone: "hand" | "equipment"; owner: PlayerId }, instanceId: number) => void,
+): void {
+  const hand = ctx.handOf(ctx.owner);
+  const equipment = ctx.equipmentOf(ctx.owner);
+  const choices = [
+    ...hand.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
+    ...equipment.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
+  ];
+  ctx.chooseOption(
+    ctx.owner,
+    "q.pick-divert-cost",
+    choices,
+    (id) => {
+      const instanceId = Number(id.slice("card:".length));
+      const from: { zone: "hand" | "equipment"; owner: PlayerId } = hand.some(
+        (c) => c.instanceId === instanceId,
+      )
+        ? { zone: "hand", owner: ctx.owner }
+        : { zone: "equipment", owner: ctx.owner };
+      cb(from, instanceId);
+    },
+    context,
+  );
+}
 
 // Sequential target picks, mirroring distributePoint's give-one-then-the-
 // other recursion below (skills.ts): the FIRST pick is mandatory — the

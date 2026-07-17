@@ -32,6 +32,7 @@ describe("t", () => {
       "q.pick-heart", "q.pick-transfer-target", "q.pick-zone",
       "q.pick-replace-judgment", "q.judged-retaliation", "q.pick-discard",
       "q.pick-raid-target", "q.guard-dodge",
+      "q.pick-divert-cost", "q.pick-divert-target",
       "opt.yes", "opt.no", "opt.pass", "opt.discard-two", "opt.take-damage",
       "opt.stop-raid",
       "zone.hand",
@@ -65,6 +66,11 @@ describe("t", () => {
     // plus the new character
     expect(EN["skill.rescue-boost"]).toBeDefined();
     expect(EN["char.sovereign"]).toBeDefined();
+    // Task 13 (diverter's attack-divert): the skill offer plus its two pick
+    // prompts (already covered by the `wire` array above), plus the new
+    // character
+    expect(EN["skill.attack-divert.offer"]).toBeDefined();
+    expect(EN["char.diverter"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {

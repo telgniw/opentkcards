@@ -67,6 +67,10 @@ describe("judgment-no-dodge (horseman)", () => {
       { character: CHARACTER.schemer, hand: ["heal:heart:3"] },
     ]);
     rigJudgment(s, "black");
+    // the exact card that will be revealed and judged (rigJudgment/rigDraw
+    // push it to the top of the draw pile; nothing else draws before it —
+    // this scenario has no draw phase)
+    const revealedCard = s.g.state.draw.at(-1)!;
     const before = s.hp("p2");
     s.play("p1", "attack", "p2");
     expect(s.q().kind).toBe("skill-offer"); // judgment-no-dodge, offered to the horseman
@@ -79,6 +83,9 @@ describe("judgment-no-dodge (horseman)", () => {
     // the pick names the card currently under judgment and whose it is
     // (rider 7: the 5th chooseOption context arg)
     expect(pickQ.context?.source).toBe("p1");
+    // rider 6 (T7 review): the card half of that same context arg, not just
+    // the source half above
+    expect(pickQ.context?.card).toEqual(revealedCard);
     s.answer("p3", (o) => o.label === "card.heal");
     // the swapped-in RED heal reads red in the verdict: still no response
     // window for p2, proving the swap — not the originally black card —
@@ -111,6 +118,27 @@ describe("judgment-no-dodge (horseman)", () => {
     expect(s.q().kind).toBe("play-phase-action");
     expect(s.hp("p2")).toBe(before - 1);
     expect(s.hand("p2")).toEqual(["dodge", "dodge"]); // both untouched
+  });
+
+  // T7 review rider: a before-card-played trigger (black-guard armor) can
+  // void the very play judgment-no-dodge is bound to before on-card-targeted
+  // even runs (play.ts fires on-card-targeted unconditionally). Its own
+  // `when` already guards ctx.inResolution for exactly this case (skills.ts)
+  // — this pins that the guard holds against a REAL base-set voider, not
+  // just the engine-level contract (the reachable-today gap).
+  it("a spade attack voided by black-guard armor before it resolves: judgment-no-dodge never fires at all (its own inResolution guard)", () => {
+    const s = scenario([
+      { character: CHARACTER.horseman, hand: ["attack:spade:5"] },
+      { equipment: ["armor-black-guard"] },
+    ]);
+    const before = s.hp("p2");
+    s.play("p1", "attack", "p2");
+    // black-guard's before-card-played voided the attack outright: no
+    // on-card-targeted skill-offer follows at all — straight back to p1's
+    // own play loop
+    expect(s.q().kind).toBe("play-phase-action");
+    expect(s.q().to).toBe("p1");
+    expect(s.hp("p2")).toBe(before); // never took damage; nothing to dodge either
   });
 });
 

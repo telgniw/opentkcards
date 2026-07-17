@@ -36,6 +36,12 @@ export type GameEvent =
       defId: string;
       targets: PlayerId[];
     }
+  // Replaces `from` with `to` in `card`'s resolutionMeta targets (state.ts's
+  // applyEvent) — the replay/state truth half of a retarget; ctx.retargetPlay
+  // (ctx.ts) emits this ALONGSIDE mutating the CardPlayFrame's own live
+  // targets array (play.ts), so the two stay in lockstep. Base-set's
+  // attack-divert (the diverter, T13) is the first content caller.
+  | { t: "play-retargeted"; card: number; from: PlayerId; to: PlayerId }
   | { t: "question-asked"; question: Question }
   | { t: "answered"; player: PlayerId; questionId: string; optionId: string }
   | {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
 import { CardPlayFrame } from "../src/play.js";
 import { makeEffectContext } from "../src/ctx.js";
+import { hashEvents, makeArtifact, replayArtifact } from "../src/replay.js";
 import type { CardInstance, ContentModule, PlayerId } from "../src/index.js";
 import { fixtures } from "./fixtures.js";
 import { bareGame } from "./helpers.js";
@@ -301,5 +302,126 @@ describe("response lock (ctx.lockResponse / ctx.isResponseLocked)", () => {
     ctx.lockResponse("p2");
     expect(ctx.isResponseLocked("p2")).toBe(true);
     expect(frame.responseLocked.has("p2")).toBe(true);
+  });
+});
+
+// T13: the retarget engine piece — see events.ts (play-retargeted),
+// state.ts's applyEvent, and CardPlayFrame.retarget (play.ts) for the three
+// pieces this exercises together. Base-set's attack-divert (the diverter)
+// is the real content consumer; fx-divert (fixtures.ts) is a forced,
+// minimal fixture that fires unconditionally so these tests need no
+// question-answering to reach the retarget.
+describe("retarget (ctx.retargetPlay / CardPlayFrame.retarget)", () => {
+  it("retargetPlay throws when no card play is on the stack", () => {
+    const g = bareGame(["p1", "p2"]);
+    const ctx = makeEffectContext(g, "p1", "test");
+    expect(() => ctx.retargetPlay(1, "p1", "p2")).toThrow(/no card play/);
+  });
+
+  it("throws when `card` does not match the play currently on the stack", () => {
+    const g = bareGame(["p1", "p2"]);
+    g._push(new CardPlayFrame("p1", 500, ["p2"]));
+    const ctx = makeEffectContext(g, "p1", "test");
+    expect(() => ctx.retargetPlay(999, "p2", "p1")).toThrow(
+      /not the play currently on the stack/,
+    );
+  });
+
+  it("throws when `from` is not a current target of the play", () => {
+    const g = bareGame(["p1", "p2", "p3"]);
+    g._push(new CardPlayFrame("p1", 500, ["p2"]));
+    const ctx = makeEffectContext(g, "p1", "test");
+    expect(() => ctx.retargetPlay(500, "p3", "p1")).toThrow(
+      /not a current target/,
+    );
+  });
+
+  it("emits play-retargeted, updates resolutionMeta/view, and the RESOLVE stage acts on the new target", () => {
+    const g = bareGame(["p1", "p2", "p3"], ["fx-vanilla", "fx-diverted", "fx-vanilla"]);
+    const gift: CardInstance = { instanceId: 500, defId: "fx-gift", suit: "diamond", rank: 5 };
+    g.state.players[0]!.hand.push(gift);
+    // material for fx-gift's own resolve draw (whoever ends up the target)
+    g.state.draw.push({ instanceId: 999, defId: "fx-blank", suit: "club", rank: 2 });
+    g._push(new CardPlayFrame("p1", 500, ["p2"]));
+    g._pump();
+    // fx-diverted's fx-divert (forced) already retargeted p2 -> p3, with no
+    // question asked along the way
+    expect(g.eventLog).toContainEqual({
+      t: "play-retargeted",
+      card: 500,
+      from: "p2",
+      to: "p3",
+    });
+    expect(g.state.resolutionMeta[500]).toBeUndefined(); // already resolved and discarded
+    expect(g.state.discard.some((c) => c.instanceId === 500)).toBe(true);
+    // resolve stage: fx-gift's resolve reads its targets param and draws to
+    // targets[0] — proving the frame passed the UPDATED targets into
+    // def.resolve, not the original ["p2"]
+    expect(g.state.players[1]!.hand).toHaveLength(0); // p2: never received the draw
+    expect(g.state.players[2]!.hand).toHaveLength(1); // p3: the redirected draw landed
+  });
+
+  it("resolutionMeta/view show the new target WHILE the play is still mid-resolution", () => {
+    // fx-shield is response-only (playableWhen: false) so it never resolves
+    // on its own; here it stands in purely as a target-carrying card whose
+    // resolve never runs, so the retargeted state is observable before
+    // anything moves the card out of resolution. Its own kind ("basic") and
+    // zero-target shape are irrelevant — CardPlayFrame is driven directly.
+    const g = bareGame(["p1", "p2", "p3"], ["fx-vanilla", "fx-diverted", "fx-vanilla"]);
+    const zap: CardInstance = { instanceId: 501, defId: "fx-zap", suit: "spade", rank: 5 };
+    g.state.players[0]!.hand.push(zap);
+    g._push(new CardPlayFrame("p1", 501, ["p2"]));
+    g._pump();
+    // fx-zap's own resolve opens a response window (fx-shield) for the
+    // target — now p3, since fx-divert retargeted before resolve ran
+    expect(g.pending?.kind).toBe("response-window");
+    expect(g.pending?.to).toBe("p3");
+    expect(g.state.resolutionMeta[501]).toEqual({ playedBy: "p1", targets: ["p3"] });
+    expect(g.viewFor("p1").resolution).toEqual([
+      { card: zap, playedBy: "p1", targets: ["p3"] },
+    ]);
+  });
+
+  it("replay determinism holds across a retarget", () => {
+    const baseConfig = {
+      content: [fixtures],
+      mode: "fx-mode",
+      players: [
+        { id: "p1", character: "fx-vanilla" },
+        { id: "p2", character: "fx-diverted" },
+        { id: "p3", character: "fx-vanilla" },
+      ],
+    };
+    let seed = 1;
+    let game = Game.create({ ...baseConfig, seed });
+    while (
+      !game.viewFor("p1").yourHand.some((c) => c.defId === "fx-gift") &&
+      seed < 500
+    ) {
+      seed++;
+      game = Game.create({ ...baseConfig, seed });
+    }
+    if (seed >= 500) throw new Error("no seed under 500 gives p1 an fx-gift");
+    const giftCard = game
+      .viewFor("p1")
+      .yourHand.find((c) => c.defId === "fx-gift")!;
+    const opt = game.pending!.options.find(
+      (o) =>
+        o.action.type === "play-card" &&
+        o.action.card === giftCard.instanceId &&
+        o.action.targets[0] === "p2",
+    )!;
+    const cmd = { player: "p1", questionId: game.pending!.id, optionId: opt.id };
+    const r = game.submit(cmd);
+    if (!r.ok) throw new Error(`play command rejected: ${JSON.stringify(r)}`);
+    expect(
+      game.eventLog.some(
+        (e) => e.t === "play-retargeted" && e.from === "p2" && e.to === "p3",
+      ),
+    ).toBe(true);
+    const config = { ...baseConfig, seed };
+    const artifact = makeArtifact(config, [cmd]);
+    const replayed = replayArtifact(artifact, [fixtures]);
+    expect(hashEvents(replayed)).toBe(hashEvents([...game.eventLog]));
   });
 });
