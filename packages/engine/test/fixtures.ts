@@ -248,6 +248,25 @@ export const fixtures: ContentModule = {
       ],
     },
     {
+      // optional: T7 contract lock-in for on-card-targeted — when the owner
+      // is named among a played card's targets, they may draw 1. Exists to
+      // prove the new timing point actually fires (once, after card-played,
+      // before the card's own resolve) with player/card/targets reaching
+      // content, and that two eligible copies still queue in seat order
+      // (fireTriggers's existing rule, just pinned at this new seam too —
+      // matters for later base-set characters that share it).
+      id: "fx-eyewitness",
+      triggers: [
+        {
+          at: "on-card-targeted",
+          forced: false,
+          when: (ctx) =>
+            ctx.playedCard !== undefined && ctx.playedCard.targets.includes(ctx.owner),
+          effect: (ctx) => ctx.draw(ctx.owner, 1),
+        },
+      ],
+    },
+    {
       // passive: a suit-override modifier (StatModifiers.suitOverride),
       // spade -> heart, mirrors base-set's spades-as-hearts. No trigger.
       id: "fx-suit-swap",
@@ -362,6 +381,7 @@ export const fixtures: ContentModule = {
       faction: "fx-east",
     },
     { id: "fx-claimer", maxHp: 4, skills: ["fx-judge-claim"], faction: "fx-north" },
+    { id: "fx-witness", maxHp: 4, skills: ["fx-eyewitness"], faction: "fx-west" },
   ],
   modes: [
     {

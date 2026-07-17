@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../src/game.js";
-import type { ContentModule, PlayerId } from "../src/index.js";
+import { CardPlayFrame } from "../src/play.js";
+import { makeEffectContext } from "../src/ctx.js";
+import type { CardInstance, ContentModule, PlayerId } from "../src/index.js";
 import { fixtures } from "./fixtures.js";
+import { bareGame } from "./helpers.js";
 
 function newGame(seed: number) {
   return Game.create({
@@ -250,5 +253,53 @@ describe("RulesQuery gating", () => {
     g.submit({ player: "a", questionId: q1.id, optionId: play.id });
     const q2 = g.pending!;
     expect(q2.options.some((o) => o.id.startsWith("play:"))).toBe(false);
+  });
+});
+
+describe("on-card-targeted timing", () => {
+  it("fires once after card-played, before the card's own resolve; carries player/card/targets", () => {
+    const g = bareGame(["p1", "p2"], ["fx-vanilla", "fx-witness"]);
+    const gift: CardInstance = { instanceId: 500, defId: "fx-gift", suit: "diamond", rank: 5 };
+    g.state.players[0]!.hand.push(gift);
+    // material for fx-gift's own resolve draw, so declining the on-card
+    // -targeted offer still lets that later draw land and prove resolve ran
+    g.state.draw.push({ instanceId: 999, defId: "fx-blank", suit: "club", rank: 2 });
+    g._push(new CardPlayFrame("p1", 500, ["p2"]));
+    g._pump();
+    // fx-gift's own resolve (a draw to the target) has not landed yet: the
+    // on-card-targeted skill-offer interrupts resolution first
+    expect(g.state.players[1]!.hand).toHaveLength(0);
+    expect(g.pending?.kind).toBe("skill-offer");
+    expect(g.pending?.to).toBe("p2");
+    expect(g.pending?.context).toEqual({ card: gift, source: "p1", targets: ["p2"] });
+    expect(g.eventLog.some((e) => e.t === "card-played" && e.card === 500)).toBe(true);
+    g.submit({ player: "p2", questionId: g.pending!.id, optionId: "no" });
+    // resolve has now run
+    expect(g.state.players[1]!.hand).toHaveLength(1);
+  });
+});
+
+describe("response lock (ctx.lockResponse / ctx.isResponseLocked)", () => {
+  it("lockResponse throws when no card play is on the stack", () => {
+    const g = bareGame(["p1", "p2"]);
+    const ctx = makeEffectContext(g, "p1", "test");
+    expect(() => ctx.lockResponse("p2")).toThrow(/no card play/);
+  });
+
+  it("isResponseLocked defaults to false when no card play is on the stack", () => {
+    const g = bareGame(["p1", "p2"]);
+    const ctx = makeEffectContext(g, "p1", "test");
+    expect(ctx.isResponseLocked("p2")).toBe(false);
+  });
+
+  it("lockResponse marks the target on the CardPlayFrame currently on the stack; isResponseLocked reads it back", () => {
+    const g = bareGame(["p1", "p2"]);
+    const frame = new CardPlayFrame("p1", 1, ["p2"]);
+    g._push(frame);
+    const ctx = makeEffectContext(g, "p1", "test");
+    expect(ctx.isResponseLocked("p2")).toBe(false);
+    ctx.lockResponse("p2");
+    expect(ctx.isResponseLocked("p2")).toBe(true);
+    expect(frame.responseLocked.has("p2")).toBe(true);
   });
 });

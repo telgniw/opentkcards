@@ -31,6 +31,7 @@ export const SKILL = {
   spadesAsHearts: "spades-as-hearts",
   replaceJudgment: "replace-judgment",
   claimJudgment: "claim-judgment",
+  judgmentNoDodge: "judgment-no-dodge",
 } as const;
 
 export const CHARACTER = {

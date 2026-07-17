@@ -250,7 +250,17 @@ export const skills: SkillDef[] = [
             hand.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
             (id) => {
               const instanceId = Number(id.slice("card:".length));
+              // defensive: currently unreachable — nothing in the engine
+              // today mutates a player's hand between a skill offer and its
+              // answer (submit is the sole entry point); forward-compatible
+              // guard should a future seam change that
               if (!ctx.handOf(ctx.owner).some((c) => c.instanceId === instanceId)) return;
+              // defensive: currently unreachable — mirrors the guard above;
+              // nothing yet moves the judgment card out of resolution
+              // between this skill's offer and its answer, but skip the
+              // replacement gracefully rather than emit a move against an
+              // empty "from" zone if that ever changes
+              if (!ctx.inResolution(judgment.card)) return;
               ctx.moveCards(
                 [judgment.card],
                 { zone: "resolution" },
@@ -265,6 +275,7 @@ export const skills: SkillDef[] = [
               );
               judgment.card = instanceId;
             },
+            { card: ctx.resolutionCard(judgment.card), source: judgment.player },
           );
         },
       },
@@ -276,6 +287,16 @@ export const skills: SkillDef[] = [
     // guard (inResolution), but keyed off JudgmentPayload instead of
     // DamagePayload. Restricted to the owner's own judgment (contrast
     // replace-judgment above, which has no such restriction).
+    //
+    // Reachability note (T7): the only judgment PRODUCER in base-set so far
+    // is judgment-no-dodge (horseman, below), whose judging player is always
+    // ctx.self = the horseman himself — one character per player, so this
+    // skill's own owner can never BE that judging player through base-set
+    // content alone yet. It stays scenario-unreachable until a broader
+    // producer lands (a future prodigy judgment, or another character
+    // judging on the prodigy's behalf); the engine-level fixture coverage
+    // (judgment.test.ts's fx-judge-claim) is the contract lock in the
+    // meantime.
     id: SKILL.claimJudgment,
     triggers: [
       {
@@ -292,6 +313,43 @@ export const skills: SkillDef[] = [
             { zone: "hand", owner: ctx.owner },
             "judgment-claimed",
           ),
+      },
+    ],
+  },
+  {
+    // classic optional mechanic (horseman's second skill): after playing an
+    // attack targeting exactly one player, the attacker (this skill's
+    // owner — ctx.judge's judging player is always ctx.self, i.e. ctx.owner
+    // here) may judge; a RED verdict (heart or diamond), read through the
+    // ATTACKER's own suit-override since the attacker is the JUDGING
+    // player, means the target cannot use dodge in response to THIS attack.
+    // ctx.lockResponse marks that on the CardPlayFrame still mid-resolution
+    // for this very play (see ctx.ts and basics.ts's attack resolve, which
+    // checks the lock before opening its dodge window).
+    id: SKILL.judgmentNoDodge,
+    triggers: [
+      {
+        at: "on-card-targeted",
+        forced: false,
+        when: (ctx) =>
+          ctx.playedCard !== undefined &&
+          ctx.playedCard.player === ctx.owner &&
+          ctx.playedCard.card.defId === CARD.attack &&
+          ctx.playedCard.targets.length === 1 &&
+          // defensive parity with black-guard's own before-card-played
+          // check: if an earlier before-card-played trigger already voided
+          // this attack, there is no dodge window left to lock — skip
+          ctx.inResolution(ctx.playedCard.card.instanceId),
+        effect: (ctx) => {
+          const target = ctx.playedCard!.targets[0]!;
+          ctx.judge({
+            reason: "judgment",
+            onVerdict: (card) => {
+              const suit = ctx.effectiveSuit(ctx.owner, card);
+              if (suit === "heart" || suit === "diamond") ctx.lockResponse(target);
+            },
+          });
+        },
       },
     ],
   },

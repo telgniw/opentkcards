@@ -92,6 +92,26 @@ describe("triggers", () => {
     expect(g.pending?.to).toBe("p2"); // queue continues in seat order
   });
 
+  // T7 pin: on-card-targeted follows the SAME clockwise-from-active rule as
+  // every other seam — matters once later base-set characters (diverter,
+  // idler) stack more than one on-card-targeted producer against each other.
+  it("on-card-targeted: two eligible skills also fire in seat order", () => {
+    const g = bareGame(["p1", "p2", "p3"], ["fx-witness", "fx-witness", "fx-vanilla"]);
+    fireTriggers(g, "on-card-targeted", {
+      playedCard: {
+        player: "p3",
+        card: { instanceId: 99, defId: "fx-blank", suit: "spade", rank: 1 },
+        targets: ["p1", "p2"],
+      },
+    });
+    g._pump();
+    expect(g.pending?.kind).toBe("skill-offer");
+    expect(g.pending?.to).toBe("p1"); // no turn yet: seat order from seat 0
+    g.submit({ player: "p1", questionId: g.pending!.id, optionId: "no" });
+    expect(g.pending?.kind).toBe("skill-offer");
+    expect(g.pending?.to).toBe("p2"); // queue continues in seat order
+  });
+
   it("deathrattle fires with the owner's zones intact; cleanup runs after", () => {
     const g = bareGame(
       ["p1", "p2", "p3"],

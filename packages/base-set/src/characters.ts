@@ -35,7 +35,12 @@ export const characters: CharacterDef[] = [
   },
   { id: CHARACTER.warlord, maxHp: 4, skills: [SKILL.doubleResponse], faction: "neutral" },
   { id: CHARACTER.abstainer, maxHp: 4, skills: [SKILL.skipDiscard], faction: "east" },
-  { id: CHARACTER.horseman, maxHp: 4, skills: [SKILL.distanceMinusOne], faction: "west" },
+  {
+    id: CHARACTER.horseman,
+    maxHp: 4,
+    skills: [SKILL.distanceMinusOne, SKILL.judgmentNoDodge],
+    faction: "west",
+  },
 ];
 
 export function characterHasSkill(characterId: string, skillId: string): boolean {

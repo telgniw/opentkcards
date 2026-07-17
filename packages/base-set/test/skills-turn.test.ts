@@ -261,6 +261,7 @@ describe("distance-minus-one (horseman)", () => {
       {},
     ]);
     s.play("p1", "attack", "p3"); // ring distance 2, reduced to 1
+    s.choose("p1", "no"); // decline judgment-no-dodge (T7): not under test here
     s.pass("p3");
     expect(s.hp("p3")).toBe(3);
   });

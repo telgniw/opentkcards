@@ -1,11 +1,16 @@
-// Exactly the timing points the engine fires today; targeting points arrive
-// with the base-set milestone, when content drives them. on-judgment-revealed
+// Exactly the timing points the engine fires today. on-judgment-revealed
 // and after-judgment bracket a JudgmentFrame's verdict (see judgment.ts): the
 // former lets a skill modify the revealed card before the verdict reads it,
 // the latter lets a skill react to (or claim) the final card before whatever
-// is left falls to discard.
+// is left falls to discard. on-card-targeted fires exactly once per
+// CardPlayFrame, right after the card-played event and before the card's own
+// resolve runs (play.ts) — the seam base-set's judgment-no-dodge (horseman)
+// uses to judge and, on a red verdict, lock a target out of responding to
+// THIS play (see CardPlayFrame.responseLocked and ctx.ts's lockResponse/
+// isResponseLocked).
 export type TimingPoint =
   | "before-card-played"
+  | "on-card-targeted"
   | "after-card-played"
   | "before-damage-applied"
   | "after-damage-applied"

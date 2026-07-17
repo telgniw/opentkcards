@@ -60,6 +60,12 @@ export const EN: LabelTable = {
   "skill.distance-minus-one.offer": "Use Distance -1?",
   "skill.black-guard": "Black Guard",
   "skill.black-guard.offer": "Use Black Guard?",
+  "skill.replace-judgment": "Replace Judgment",
+  "skill.replace-judgment.offer": "Replace the judgment card with one from your hand?",
+  "skill.claim-judgment": "Claim Judgment",
+  "skill.claim-judgment.offer": "Claim your judgment card?",
+  "skill.judgment-no-dodge": "Judgment: No Dodge",
+  "skill.judgment-no-dodge.offer": "Judge? A red verdict locks the target's dodge.",
   // characters and roles
   "char.berserker": "Berserker",
   "char.reaver": "Reaver",
@@ -88,6 +94,7 @@ export const EN: LabelTable = {
   "q.pick-heart": "Pick a heart card to spend",
   "q.pick-transfer-target": "Pick who receives the damage",
   "q.pick-zone": "Pick a zone",
+  "q.pick-replace-judgment": "Pick a hand card to replace the judgment",
   // options and zones
   "opt.yes": "Yes",
   "opt.no": "No",

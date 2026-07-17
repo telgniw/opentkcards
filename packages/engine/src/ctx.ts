@@ -7,7 +7,7 @@ import { rngInt, shuffle } from "./rng.js";
 import { effectiveDistance } from "./distance.js";
 import { effectiveSuit } from "./suit.js";
 import { stateReaders } from "./readers.js";
-import { PlayLoopFrame } from "./play.js";
+import { CardPlayFrame, PlayLoopFrame } from "./play.js";
 import { DiscardToLimitFrame } from "./turn.js";
 import { ResponseWindowFrame, ChooseFrame } from "./respond.js";
 import { DamageFrame } from "./damage.js";
@@ -44,6 +44,25 @@ export interface EffectContext {
     onVerdict: (card: Readonly<CardInstance>) => void;
   }): void;
   moveCards(cards: number[], from: ZoneRef, to: ZoneRef, reason: string): void;
+  // Marks `target` as unable to respond to the play CURRENTLY mid-resolution
+  // (e.g. no dodge window at all for them) — valid only while a
+  // CardPlayFrame for that play is still on the stack; throws otherwise
+  // (an ordinary Error, same style as ctx.equip's zone check — it propagates
+  // through whatever guardContent wrapper is active at the call site).
+  // Base-set's judgment-no-dodge (horseman) is the first caller.
+  lockResponse(target: PlayerId): void;
+  // Whether `target` is locked out of responding to the play currently on
+  // the stack. Unlike the write side above, a missing play is not an error
+  // here — false is the sane default for a query. Content whose response
+  // window must skip a locked target (base-set's attack resolve) reads this
+  // before calling openResponseWindow.
+  isResponseLocked(target: PlayerId): boolean;
+  // The CardInstance currently sitting in the resolution zone at this id, or
+  // undefined once it has moved elsewhere. inResolution mirrors this as a
+  // plain existence check; content that needs to REPORT the card itself
+  // (e.g. a question context naming the judgment card under replacement)
+  // uses this instead.
+  resolutionCard(instanceId: number): Readonly<CardInstance> | undefined;
   openResponseWindow(opts: ResponseWindowOptions): void;
   chooseOption(
     player: PlayerId,
@@ -194,6 +213,15 @@ export function makeEffectContext(
       g._push(new JudgmentFrame(self, opts.reason, opts.onVerdict, contentId)),
     moveCards: (cards, from, to, reason) =>
       g._emit({ t: "cards-moved", cards, from, to, reason }),
+    lockResponse: (target) => {
+      const frame = currentPlayFrame(g);
+      if (!frame)
+        throw new Error("lockResponse: no card play on the stack to lock a response for");
+      frame.responseLocked.add(target);
+    },
+    isResponseLocked: (target) => currentPlayFrame(g)?.responseLocked.has(target) ?? false,
+    resolutionCard: (instanceId) =>
+      g.state.resolution.find((c) => c.instanceId === instanceId),
     openResponseWindow: (opts) =>
       g._push(new ResponseWindowFrame(opts, contentId)),
     chooseOption: (id, prompt, choices, onChosen, context) =>
@@ -243,6 +271,17 @@ export function makeEffectContext(
       g.state.resolution.some((c) => c.instanceId === instanceId),
     playsThisPlayPhase: readers.playsThisPlayPhase,
   };
+}
+
+// Top-down search of the frame stack for the CardPlayFrame belonging to the
+// play currently mid-resolution. lockResponse/isResponseLocked route through
+// this rather than threading a frame reference through TriggerData, since
+// they must work from however deep an on-card-targeted -> judge -> verdict
+// trigger chain has nested above the CardPlayFrame itself (content only ever
+// plays cards via PlayLoopFrame, so at most one CardPlayFrame is ever on the
+// stack at a time).
+function currentPlayFrame(g: Game): CardPlayFrame | undefined {
+  return g._findFrame((f): f is CardPlayFrame => f instanceof CardPlayFrame);
 }
 
 export function makePhaseContext(
