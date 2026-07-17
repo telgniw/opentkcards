@@ -444,6 +444,39 @@ export const skills: SkillDef[] = [
       },
     ],
   },
+  {
+    // classic optional mechanic (admiral), verified against the 2008 print:
+    // during his OWN draw phase, he may draw one extra card. (A later rework
+    // makes this forced; this milestone implements the classic optional.)
+    //
+    // Mechanism choice (ii of the two offered by the task): the PhaseFrame
+    // payload (turn.ts) carries only `{ id, player, skipped }` — no
+    // draw-count field to modify — so there is no payload hook to bind (i).
+    // Instead the effect just draws directly: `ctx.draw(ctx.owner, 1)`.
+    // Ordering consequence: on-phase-start fires BEFORE the phase body (see
+    // turn.ts's PhaseFrame.proceed, "announce" stage fires the trigger, then
+    // "body" stage runs `this.body()`), so an accepted offer draws the bonus
+    // card FIRST, then the body's normal `ctx.draw(p, 2)` (mode.ts) follows.
+    // Net count is the same either way (order-indifferent for the classic
+    // rule); this is simply the order the engine's phase machinery produces
+    // for the simplest correct implementation.
+    //
+    // Skip-interaction note (mirrors draw-raid below): this effect is not
+    // conditioned on `ctx.phase!.skipped` at all, so a hypothetical
+    // character combining this with draw-raid would still draw the bonus
+    // even if the raid's skip suppressed the normal 2-draw body — see the
+    // composition-note test comment in test/skills-turn.test.ts for the
+    // full reasoning. No base-set character carries both today.
+    id: SKILL.drawPlusOne,
+    triggers: [
+      {
+        at: "on-phase-start",
+        forced: false,
+        when: (ctx) => ctx.phase?.id === "draw" && ctx.phase.player === ctx.owner,
+        effect: (ctx) => ctx.draw(ctx.owner, 1),
+      },
+    ],
+  },
 ];
 
 // Sequential target picks, mirroring distributePoint's give-one-then-the-

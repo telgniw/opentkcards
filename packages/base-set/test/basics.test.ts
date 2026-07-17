@@ -7,8 +7,8 @@ describe("roster", () => {
   // 10 at the base-set milestone; C3 extends it one character per task
   // starting with avenger (Task 9) — see characters.test.ts for the exact
   // per-character faction pin this count summarizes.
-  it("is complete at 12 characters", () => {
-    expect(baseSet.characters).toHaveLength(12);
+  it("is complete at 13 characters", () => {
+    expect(baseSet.characters).toHaveLength(13);
   });
 });
 

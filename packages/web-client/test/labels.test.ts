@@ -53,6 +53,9 @@ describe("t", () => {
     // Task 10 (raider): draw-raid itself, plus the new character
     expect(EN["skill.draw-raid.offer"]).toBeDefined();
     expect(EN["char.raider"]).toBeDefined();
+    // Task 11 (admiral): draw-plus-one itself, plus the new character
+    expect(EN["skill.draw-plus-one.offer"]).toBeDefined();
+    expect(EN["char.admiral"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {
