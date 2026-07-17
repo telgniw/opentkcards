@@ -225,6 +225,30 @@ describe("damage-redirect", () => {
     expect(s.hand("p3")).toHaveLength(3); // lost hp after damage: maxHp 4 - hp 1
   });
 
+  it("spades-as-hearts: the deflector's spade hand cards satisfy the heart requirement and discard as fuel", () => {
+    const s = scenario([
+      { hand: ["attack"] },
+      { character: CHARACTER.deflector, hand: ["attack:spade:9"] }, // no heart card at all
+      { hp: 2 },
+    ]);
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // no dodge card; declines the response window
+    expect(s.q().kind).toBe("skill-offer"); // offered despite holding no red heart
+    s.choose("p2", "yes");
+    const heartQ = s.q();
+    expect(heartQ.kind).toBe("choose");
+    // the spade attack itself is the only option: it reads as heart
+    expect(heartQ.options.map((o) => o.label)).toEqual(["card.attack"]);
+    s.answer("p2", (o) => o.label === "card.attack");
+    s.choose("p2", "p3");
+    expect(s.hp("p2")).toBe(3); // deflector maxHp 3, untouched
+    expect(s.hp("p3")).toBe(1); // 2 - 1 redirected damage
+    // the spade card discarded as fuel, unchanged suit in the discard pile
+    expect(
+      s.g.state.discard.some((c) => c.defId === "attack" && c.suit === "spade" && c.rank === 9),
+    ).toBe(true);
+  });
+
   it("transfer-target menu rotates clockwise from the owner, not absolute seat order", () => {
     const s = scenario([
       { hand: ["attack"] },

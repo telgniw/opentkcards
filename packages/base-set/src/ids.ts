@@ -28,6 +28,7 @@ export const SKILL = {
   drawTwoDistribute: "draw-two-distribute",
   distanceMinusOne: "distance-minus-one",
   blackGuard: "black-guard",
+  spadesAsHearts: "spades-as-hearts",
 } as const;
 
 export const CHARACTER = {

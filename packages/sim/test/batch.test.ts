@@ -47,8 +47,12 @@ describe("batch", () => {
     // change is EXPECTED to shift these numbers; update them deliberately
     // (and only) alongside such a change — an unexplained drift here means
     // determinism broke.
-    expect(report.stats.winsByRole).toEqual({ leader: 3, rebel: 7 });
-    expect(report.stats.avgTurns).toBeCloseTo(39.5, 10);
+    // Updated for Task 5 (spades-as-hearts): the deflector's damage-redirect
+    // now treats spade hand cards as heart fuel too, changing bot behavior
+    // and downstream seeded outcomes for this fixed seed. Interim policy —
+    // Task 15 reconciles content-driven golden drift.
+    expect(report.stats.winsByRole).toEqual({ leader: 1, rebel: 9 });
+    expect(report.stats.avgTurns).toBeCloseTo(40.2, 10);
     // same seed, same report: the whole report object is deterministic
     expect(await runBatch(opts)).toEqual(report);
   });

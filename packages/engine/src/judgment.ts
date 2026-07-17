@@ -68,6 +68,13 @@ export class JudgmentFrame extends Frame {
         this.stage = "after";
         // re-resolve from state: a modify skill may have swapped the card
         const card = this.currentCard(g);
+        // NOTE: the engine hands onVerdict the raw CardInstance and cannot
+        // rewrite content's suit reads. Content that inspects `card.suit`
+        // here (or in on-judgment-revealed/after-judgment) must instead call
+        // ctx.effectiveSuit(this.judgingPlayer, card) — see JudgmentPayload
+        // (ctx.ts) for the full contract. onVerdict is a closure over the
+        // ctx captured when content called ctx.judge(), so ctx.effectiveSuit
+        // is already reachable inside it with no further wiring here.
         if (card)
           guardContent(this.contentId, "judgment-verdict", () =>
             this.onVerdict(card),

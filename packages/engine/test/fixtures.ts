@@ -247,6 +247,35 @@ export const fixtures: ContentModule = {
         },
       ],
     },
+    {
+      // passive: a suit-override modifier (StatModifiers.suitOverride),
+      // spade -> heart, mirrors base-set's spades-as-hearts. No trigger.
+      id: "fx-suit-swap",
+      modifiers: { suitOverride: { from: "spade", to: "heart" } },
+    },
+    {
+      // forced: like fx-augur, but the verdict draw count depends on the
+      // CURRENT judgment card's suit AS READ THROUGH ctx.effectiveSuit(owner,
+      // card) rather than card.suit directly — 2 if that reads heart, 1
+      // otherwise. Exists to prove ctx.effectiveSuit is reachable inside
+      // onVerdict's calling context and reads with the JUDGING player as
+      // owner (JudgmentPayload's documented contract), not the card's raw
+      // suit or some other player.
+      id: "fx-suit-judge",
+      triggers: [
+        {
+          at: "after-card-played",
+          forced: true,
+          when: (ctx) => ctx.playedCard !== undefined && ctx.playedCard.player === ctx.owner,
+          effect: (ctx) =>
+            ctx.judge({
+              reason: "judgment",
+              onVerdict: (card) =>
+                ctx.draw(ctx.owner, ctx.effectiveSuit(ctx.owner, card) === "heart" ? 2 : 1),
+            }),
+        },
+      ],
+    },
   ],
   characters: [
     { id: "fx-vanilla", maxHp: 4, skills: [], faction: "fx-north" },
@@ -256,6 +285,12 @@ export const fixtures: ContentModule = {
     { id: "fx-skittish", maxHp: 3, skills: ["fx-farsight"], faction: "fx-east" },
     { id: "fx-sentinel", maxHp: 4, skills: ["fx-echo"], faction: "fx-east" },
     { id: "fx-seer", maxHp: 4, skills: ["fx-augur"], faction: "fx-east" },
+    {
+      id: "fx-trickster", // both a suit-override modifier and a judge-triggering skill
+      maxHp: 4,
+      skills: ["fx-suit-swap", "fx-suit-judge"],
+      faction: "fx-east",
+    },
   ],
   modes: [
     {

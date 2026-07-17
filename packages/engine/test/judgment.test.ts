@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game, RandomAgent, type Command } from "../src/index.js";
 import { JudgmentFrame } from "../src/judgment.js";
+import { fireTriggers } from "../src/triggers.js";
 import { buildView } from "../src/view.js";
 import { hashEvents, makeArtifact, replayArtifact } from "../src/replay.js";
 import { bareGame } from "./helpers.js";
@@ -149,6 +150,37 @@ describe("JudgmentFrame", () => {
           e.to.owner === "p1",
       );
     expect(verdictDrawBetween).toBe(true);
+  });
+
+  // T5 entry-criterion: a judgment-card suit read must go through
+  // ctx.effectiveSuit(JUDGING player, CURRENT card), not card.suit directly.
+  // fx-trickster carries both fx-suit-swap (spade -> heart override) and
+  // fx-suit-judge (a judge-triggering skill whose onVerdict reads the
+  // revealed card's suit via ctx.effectiveSuit and draws 2 iff that reads
+  // heart, else 1). Base-set has no judgment consumer until Task 7, so this
+  // is driven at the engine level with fixture content.
+  it("judging player's suit-override modifier reads a spade judgment card as heart in the verdict", () => {
+    const g = bareGame(["p1", "p2"], ["fx-trickster", "fx-vanilla"]);
+    // filler cards underneath so onVerdict's own draw(2) has material once
+    // the judgment reveal itself has consumed the top card
+    g.state.draw.push(
+      { instanceId: 501, defId: "fx-blank", suit: "club", rank: 2 },
+      { instanceId: 502, defId: "fx-blank", suit: "club", rank: 3 },
+      { instanceId: 500, defId: "fx-blank", suit: "spade", rank: 1 }, // top: revealed
+    );
+    const before = g.state.players[0]!.hand.length;
+    fireTriggers(g, "after-card-played", {
+      playedCard: {
+        player: "p1",
+        card: { instanceId: 99, defId: "fx-blank", suit: "spade", rank: 2 },
+        targets: [],
+      },
+    });
+    g._pump();
+    // drew 2, not 1: the SPADE judgment card verdicted as heart because the
+    // judging player (p1 = fx-trickster) carries the suit-override modifier
+    expect(g.state.players[0]!.hand.length).toBe(before + 2);
+    expect(g.state.discard.some((c) => c.instanceId === 500)).toBe(true);
   });
 
   it("replay determinism: a config+commands replay of a judgment scenario yields an identical event log", async () => {

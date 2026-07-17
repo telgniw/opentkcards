@@ -9,7 +9,12 @@ export const characters: CharacterDef[] = [
   { id: CHARACTER.usurper, maxHp: 4, skills: [SKILL.claimDamageCard], faction: "north" },
   { id: CHARACTER.schemer, maxHp: 3, skills: [SKILL.claimSourceCard], faction: "north" },
   { id: CHARACTER.prodigy, maxHp: 3, skills: [SKILL.drawTwoDistribute], faction: "north" },
-  { id: CHARACTER.deflector, maxHp: 3, skills: [SKILL.damageRedirect], faction: "east" },
+  {
+    id: CHARACTER.deflector,
+    maxHp: 3,
+    skills: [SKILL.damageRedirect, SKILL.spadesAsHearts],
+    faction: "east",
+  },
   { id: CHARACTER.berserker, maxHp: 4, skills: [SKILL.unlimitedAttack], faction: "west" },
   { id: CHARACTER.reaver, maxHp: 4, skills: [SKILL.healOnDamageDealt], faction: "west" },
   {

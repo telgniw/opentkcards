@@ -23,6 +23,11 @@ export interface StatModifiers {
   distanceToOthers?: number;
   // absolute attack range contribution; effective range = max(1, contributions)
   attackRange?: number;
+  // suit as read wherever content checks a card's suit for this owner (hand
+  // cards, and judgment cards when the owner is the JUDGING player — see
+  // JudgmentPayload in ctx.ts): a card whose suit equals `from` reads as `to`
+  // instead. See suit.ts's effectiveSuit for the collection/apply logic.
+  suitOverride?: { from: Suit; to: Suit };
 }
 
 export type EquipSlot = "weapon" | "armor" | "mount-defense" | "mount-offense";
@@ -44,7 +49,7 @@ export interface CardDef {
   ) => void;
   // meaningful while the card is equipped
   modifiers?: StatModifiers;
-  // required for type "equipment" (validated below); ctx.equip uses this to
+  // required for kind "equipment" (validated below); ctx.equip uses this to
   // find and discard whatever currently occupies the slot
   slot?: EquipSlot;
   // grants this trigger skill to the wearer while the card sits in their
