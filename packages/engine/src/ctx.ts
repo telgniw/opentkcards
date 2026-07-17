@@ -1,10 +1,11 @@
-import type { CardInstance, PlayerId, ZoneRef } from "./events.js";
+import type { CardInstance, PlayerId, Suit, ZoneRef } from "./events.js";
 import type { Game } from "./game.js";
 import type { GameState } from "./state.js";
 import type { QuestionContext } from "./questions.js";
 import { player } from "./state.js";
 import { rngInt, shuffle } from "./rng.js";
 import { effectiveDistance } from "./distance.js";
+import { effectiveSuit } from "./suit.js";
 import { stateReaders } from "./readers.js";
 import { PlayLoopFrame } from "./play.js";
 import { DiscardToLimitFrame } from "./turn.js";
@@ -19,6 +20,11 @@ export interface EffectContext {
   equipmentOf(player: PlayerId): readonly Readonly<CardInstance>[];
   hpOf(player: PlayerId): number;
   distance(from: PlayerId, to: PlayerId): number;
+  // suit as read through owner's active modifiers (StatModifiers.suitOverride,
+  // e.g. base-set's spades-as-hearts); falls through to card.suit when no
+  // override matches. For a judgment card, pass the JUDGING player as owner
+  // — never the card's original holder — see JudgmentPayload below.
+  effectiveSuit(owner: PlayerId, card: Readonly<CardInstance>): Suit;
   draw(player: PlayerId, n: number): void;
   dealDamage(
     target: PlayerId,
@@ -105,8 +111,16 @@ export interface DamagePayload {
 //     resolution (e.g. into a hand); the frame's final discard-move finds
 //     nothing left in resolution and simply skips it.
 export interface JudgmentPayload {
-  player: PlayerId; // the player whose judgment this is
+  player: PlayerId; // the player whose judgment this is (the JUDGING player)
   card: number; // instanceId of the card currently in the judgment slot
+  // Suit-read contract: onVerdict/on-judgment-revealed/after-judgment content
+  // that inspects this card's suit must go through
+  // ctx.effectiveSuit(judgment.player, card) instead of reading card.suit
+  // directly, so a suit-override modifier (StatModifiers.suitOverride) owned
+  // by the JUDGING player — e.g. base-set's spades-as-hearts — applies to
+  // judgment cards exactly as it does to that player's hand cards. The
+  // engine hands onVerdict the raw CardInstance; it cannot rewrite content's
+  // reads, so this is a documented contract, not an enforced one.
 }
 
 export interface TriggerContext extends EffectContext {
@@ -172,6 +186,7 @@ export function makeEffectContext(
     equipmentOf: (id) => player(g.state, id).equipment,
     hpOf: readers.hpOf,
     distance: (from, to) => effectiveDistance(g.state, g.registry, from, to),
+    effectiveSuit: (owner, card) => effectiveSuit(g.state, g.registry, owner, card),
     draw: (id, n) => drawCards(g, id, n),
     dealDamage: (target, amount, opts) =>
       g._push(new DamageFrame(opts?.source ?? self, target, amount, opts?.card)),

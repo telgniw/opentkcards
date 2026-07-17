@@ -50,10 +50,14 @@ export const blackGuardSkill: SkillDef = {
       forced: true,
       when: (ctx) => {
         const pc = ctx.playedCard;
+        if (pc === undefined) return false;
+        // suit read through the ATTACKER's modifiers, not the wearer's — the
+        // card belongs to whoever played it (e.g. the deflector's
+        // spades-as-hearts reads their own spade attacks as heart here too)
+        const suit = ctx.effectiveSuit(pc.player, pc.card);
         return (
-          pc !== undefined &&
           pc.card.defId === CARD.attack &&
-          (pc.card.suit === "spade" || pc.card.suit === "club") &&
+          (suit === "spade" || suit === "club") &&
           pc.targets.includes(ctx.owner) &&
           ctx.inResolution(pc.card.instanceId)
         );

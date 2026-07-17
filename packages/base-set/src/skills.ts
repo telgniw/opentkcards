@@ -104,13 +104,15 @@ export const skills: SkillDef[] = [
           ctx.damage !== undefined &&
           ctx.damage.target === ctx.owner &&
           ctx.damage.amount > 0 &&
-          ctx.handOf(ctx.owner).some((c) => c.suit === "heart") &&
+          ctx.handOf(ctx.owner).some((c) => ctx.effectiveSuit(ctx.owner, c) === "heart") &&
           // defensive: with no receiver the transfer choice would have zero
           // options (currently unreachable — damage at self implies another
           // player exists — but a zero-option chooseOption is an engine error)
           ctx.alivePlayers().some((p) => p !== ctx.owner),
         effect: (ctx) => {
-          const hearts = ctx.handOf(ctx.owner).filter((c) => c.suit === "heart");
+          const hearts = ctx.handOf(ctx.owner).filter(
+            (c) => ctx.effectiveSuit(ctx.owner, c) === "heart",
+          );
           ctx.chooseOption(
             ctx.owner,
             "q.pick-heart",
@@ -164,6 +166,12 @@ export const skills: SkillDef[] = [
   { id: SKILL.unlimitedTrickRange },
   // pure stat modifier
   { id: SKILL.distanceMinusOne, modifiers: { distanceToOthers: -1 } },
+  // classic mechanic (forced/static): ALL of the owner's spade cards count as
+  // heart cards wherever suit is read — hand cards (e.g. damage-redirect's
+  // heart-fuel requirement) and, per JudgmentPayload's contract, judgment
+  // cards when the owner is the JUDGING player. No trigger: pure modifier,
+  // applied wherever content reads ctx.effectiveSuit.
+  { id: SKILL.spadesAsHearts, modifiers: { suitOverride: { from: "spade", to: "heart" } } },
   {
     // heal 1 after dealing damage to a target within distance 1 (forced)
     id: SKILL.healOnDamageDealt,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scenario } from "./scenario.js";
+import { CHARACTER } from "../src/ids.js";
 
 describe("equipment", () => {
   it("playing equipment from hand equips it into the slot", () => {
@@ -70,6 +71,29 @@ describe("equipment", () => {
     s.play("p1", "attack", "p2");
     expect(s.hp("p2")).toBe(4);
     expect(s.q().kind).toBe("play-phase-action"); // no dodge window opened
+  });
+
+  it("black-guard reads suit through the ATTACKER's modifiers: the deflector's spade attack is not voided", () => {
+    // spades-as-hearts is a hand/judgment-card-suit override, but the black
+    // check reads the ATTACKER's effective suit for the card they played —
+    // the deflector's own spade attack reads as heart here too.
+    const s = scenario([
+      { character: CHARACTER.deflector, hand: ["attack:spade:3"] },
+      { equipment: ["armor-black-guard"] },
+    ]);
+    s.playCard("p1", "attack:spade:3", "p2");
+    s.pass("p2"); // dodge window DID open: the attack read as heart, not voided
+    expect(s.hp("p2")).toBe(3);
+  });
+
+  it("control: the SAME spade attack from a non-deflector attacker is still voided", () => {
+    const s = scenario([
+      { hand: ["attack:spade:3"] },
+      { equipment: ["armor-black-guard"] },
+    ]);
+    s.playCard("p1", "attack:spade:3", "p2");
+    expect(s.hp("p2")).toBe(4); // voided: no dodge window, no damage
+    expect(s.q().kind).toBe("play-phase-action"); // straight back to p1
   });
 
   it("black-guard lets red attacks through and ignores trick damage", () => {

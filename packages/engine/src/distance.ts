@@ -26,7 +26,10 @@ export function seatDistance(
 // Equipment modifiers stop at death cleanup automatically (the zone empties),
 // while character-skill modifiers persist so the dying player's own
 // deathrattle seam still computes honest distances.
-function modifiersOf(s: GameState, r: Registry, id: PlayerId): StatModifiers[] {
+// Exported: suit.ts's effectiveSuit collects the SAME set of modifiers
+// (character skills + equipment) to apply StatModifiers.suitOverride, so it
+// reuses this function rather than duplicating the collection logic.
+export function modifiersOf(s: GameState, r: Registry, id: PlayerId): StatModifiers[] {
   const p = player(s, id);
   const out: StatModifiers[] = [];
   for (const skillId of r.character(p.character.id).skills) {
