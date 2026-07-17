@@ -47,32 +47,22 @@ describe("batch", () => {
     // change is EXPECTED to shift these numbers; update them deliberately
     // (and only) alongside such a change — an unexplained drift here means
     // determinism broke.
-    // Updated for Task 5 (spades-as-hearts): the deflector's damage-redirect
-    // now treats spade hand cards as heart fuel too, changing bot behavior
-    // and downstream seeded outcomes for this fixed seed. Interim policy —
-    // Task 15 reconciles content-driven golden drift.
-    // Updated again for Task 7 (judgment-no-dodge): the horseman now judges
-    // his own attacks and can lock a target's dodge, changing bot behavior
-    // (and downstream seeded outcomes) for this fixed seed. Interim policy
-    // still applies.
-    // Updated again for Task 9 (judged-retaliation): the avenger joins the
-    // character pool, shifting seeded deals for every player count. Interim
-    // policy still applies.
-    // Updated again for Task 10 (draw-raid): the raider joins the character
-    // pool (12 total now), shifting seeded deals for every player count.
-    // Interim policy still applies.
-    // Updated again for Task 11 (draw-plus-one): the admiral joins the
-    // character pool (13 total now), shifting seeded deals for every player
-    // count. Interim policy still applies.
-    // Updated again for Task 12 (rescue-boost): the sovereign joins the
-    // character pool (14 total now), shifting seeded deals for every player
-    // count. Interim policy still applies.
-    // Updated again for Task 13 (attack-divert): the diverter joins the
-    // character pool (15 total now), shifting seeded deals for every player
-    // count. Interim policy still applies (Task 15 reconciles).
-    // Updated again for Task 14 (attack-toll): the idler joins the character
-    // pool (16 total, FINAL), shifting seeded deals for every player count.
-    // Task 15 reconciles content-driven golden drift.
+    // C3 final (Task 15 reconciles the interim per-task notes this comment
+    // used to carry — see git history for that trail if the blow-by-blow
+    // ever matters again). These are the milestone's final numbers, not the
+    // pre-C3 baseline's (10-character roster, no judgment mechanic, no suit
+    // overrides); three kinds of C3 changes moved seeded play away from that
+    // baseline: new timing points and view modifiers existing characters now
+    // act on (on-card-targeted's suit-view/lock-response hooks feeding
+    // spades-as-hearts and judgment-no-dodge; on-judgment-revealed and
+    // after-judgment feeding the JudgmentFrame skills below them); new
+    // judgment skills themselves (judgment-no-dodge, judged-retaliation,
+    // replace-judgment, claim-judgment); and the character pool growing from
+    // 10 to 16 (avenger, raider, admiral, sovereign, diverter, idler joined
+    // in that order), which reshuffles who a fixed seed deals to which seat.
+    // The rule above still stands: the next change that shifts these numbers
+    // updates them deliberately, alongside that change, with the reason
+    // recorded here.
     expect(report.stats.winsByRole).toEqual({ rebel: 5, leader: 5 });
     expect(report.stats.avgTurns).toBeCloseTo(32.4, 10);
     // same seed, same report: the whole report object is deterministic
