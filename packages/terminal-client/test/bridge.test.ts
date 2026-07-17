@@ -116,6 +116,8 @@ it("names the question's addressee and folds the kind into auto-answer notes", (
     const log = readFileSync(join(dir, "game.log"), "utf8");
     expect(log).toContain("QUESTION q7 play-phase-action to seat-0");
     expect(log).toContain("(auto: only option for play-phase-action, submitted pass)");
+    // the auto-answer isn't just logged -- it must actually go out over the wire
+    expect(sock.sent).toContainEqual({ t: "answer", questionId: "q7", optionId: "o1" });
   });
 });
 

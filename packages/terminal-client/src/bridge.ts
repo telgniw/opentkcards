@@ -138,7 +138,7 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
           break;
         }
         const about = describeContext(q.context);
-        log(`QUESTION ${q.id} ${q.kind} to ${m.view.pending!.to}${about ? ` |${about.replace("  about:", "")}` : ""}`);
+        log(`QUESTION ${q.id} ${q.kind} to ${q.to}${about ? ` |${about.replace("  about:", "")}` : ""}`);
         q.options.forEach((o, i) => log(`  [${i + 1}] ${o.label} (${describeOption(m.view, o.action)})`));
         if (q.options.length === 1) {
           // a single option is no decision (pass-only windows, forced picks):
