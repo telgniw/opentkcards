@@ -208,8 +208,8 @@ const fizzleModule: ContentModule = {
     },
   ],
   characters: [
-    { id: "fizz-vanilla", maxHp: 4, skills: [] },
-    { id: "fizz-shedder", maxHp: 4, skills: ["fizz-shed"] },
+    { id: "fizz-vanilla", maxHp: 4, skills: [], faction: "fizz-faction" },
+    { id: "fizz-shedder", maxHp: 4, skills: ["fizz-shed"], faction: "fizz-faction" },
   ],
   modes: [
     {
@@ -226,8 +226,8 @@ function fizzleGame(charA = "fizz-vanilla"): Game {
   const registry = buildRegistry([fizzleModule]);
   const state = initialState({
     players: [
-      { id: "a", character: { id: charA, maxHp: 4 } },
-      { id: "b", character: { id: "fizz-vanilla", maxHp: 4 } },
+      { id: "a", character: { id: charA, maxHp: 4, faction: "fizz-faction" } },
+      { id: "b", character: { id: "fizz-vanilla", maxHp: 4, faction: "fizz-faction" } },
     ],
     draw: [{ instanceId: 500, defId: "fizz-blank", suit: "spade", rank: 1 }],
     rng: seedRng(1),

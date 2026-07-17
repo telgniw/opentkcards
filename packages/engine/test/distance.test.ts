@@ -9,7 +9,11 @@ function fourSeats() {
   const registry = buildRegistry([fixtures]);
   const mk = (id: string, ch = "fx-vanilla") => ({
     id,
-    character: { id: ch, maxHp: registry.character(ch).maxHp },
+    character: {
+      id: ch,
+      maxHp: registry.character(ch).maxHp,
+      faction: registry.character(ch).faction,
+    },
   });
   const state = initialState({
     players: [mk("a"), mk("b"), mk("c", "fx-skittish"), mk("d")],

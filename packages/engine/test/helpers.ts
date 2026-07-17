@@ -9,7 +9,7 @@ export function bareGame(players: string[], characters?: string[]): Game {
   const state = initialState({
     players: players.map((id, i) => {
       const ch = registry.character(characters?.[i] ?? "fx-vanilla");
-      return { id, character: { id: ch.id, maxHp: ch.maxHp } };
+      return { id, character: { id: ch.id, maxHp: ch.maxHp, faction: ch.faction } };
     }),
     draw: [],
     rng: seedRng(1),

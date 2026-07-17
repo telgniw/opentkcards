@@ -40,9 +40,11 @@ export interface EffectContext {
   // discarding the current occupant of that slot first
   equip(card: CardInstance): void;
   // read helpers so trigger/effect code can express conditions without
-  // touching state: character id, max hp, in-resolution check, and the
-  // play-phase counter (mirrors RulesQuery.playsThisPlayPhase)
+  // touching state: character id, faction (public data, unlike role), max
+  // hp, in-resolution check, and the play-phase counter (mirrors
+  // RulesQuery.playsThisPlayPhase)
   characterOf(player: PlayerId): string;
+  factionOf(player: PlayerId): string;
   maxHpOf(player: PlayerId): number;
   inResolution(instanceId: number): boolean;
   playsThisPlayPhase(player: PlayerId, defId: string): number;
@@ -187,6 +189,7 @@ export function makeEffectContext(
       });
     },
     characterOf: readers.characterOf,
+    factionOf: readers.factionOf,
     maxHpOf: readers.maxHpOf,
     inResolution: (instanceId) =>
       g.state.resolution.some((c) => c.instanceId === instanceId),

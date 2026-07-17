@@ -14,8 +14,8 @@ const card = (instanceId: number): CardInstance => ({
 function freshState() {
   return initialState({
     players: [
-      { id: "a", character: { id: "ch", maxHp: 4 } },
-      { id: "b", character: { id: "ch", maxHp: 4 } },
+      { id: "a", character: { id: "ch", maxHp: 4, faction: "ch-faction" } },
+      { id: "b", character: { id: "ch", maxHp: 4, faction: "ch-faction" } },
     ],
     draw: [card(1), card(2)],
     rng: seedRng(1),

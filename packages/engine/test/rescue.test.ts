@@ -56,8 +56,8 @@ const rescueModule: ContentModule = {
     },
   ],
   characters: [
-    { id: "loc-vanilla", maxHp: 4, skills: [] },
-    { id: "loc-watcher", maxHp: 4, skills: ["loc-witness"] },
+    { id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" },
+    { id: "loc-watcher", maxHp: 4, skills: ["loc-witness"], faction: "loc-faction" },
   ],
   modes: [
     {
@@ -80,7 +80,7 @@ function rescueGame(ids: string[], characters?: string[]): Game {
   const state = initialState({
     players: ids.map((id, i) => {
       const ch = registry.character(characters?.[i] ?? "loc-vanilla");
-      return { id, character: { id: ch.id, maxHp: ch.maxHp } };
+      return { id, character: { id: ch.id, maxHp: ch.maxHp, faction: ch.faction } };
     }),
     draw: [],
     rng: seedRng(1),

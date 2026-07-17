@@ -4,7 +4,8 @@ import type { CommandErrorCode, PlayerView } from "@opencards/engine";
 // both ends live in this repo, so no cross-version compatibility is kept.
 // v2: the view payload gained PlayerView.resolution and Question.context
 // (a wire-shape change of the "view" message).
-export const PROTOCOL_VERSION = 2;
+// v3: SeatView.character gained faction.
+export const PROTOCOL_VERSION = 3;
 
 export type ClientMessage =
   | { t: "hello"; protocolVersion: number }

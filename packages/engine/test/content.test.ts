@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRegistry, type ContentModule } from "../src/content.js";
+import { buildRegistry, type CharacterDef, type ContentModule } from "../src/content.js";
 
 const mod = (over: Partial<ContentModule>): ContentModule => ({
   id: "m1",
@@ -52,7 +52,9 @@ describe("content registry", () => {
     expect(() =>
       buildRegistry([
         mod({
-          characters: [{ id: "fx-c", maxHp: 3, skills: ["missing-skill"] }],
+          characters: [
+            { id: "fx-c", maxHp: 3, skills: ["missing-skill"], faction: "test-faction" },
+          ],
         }),
       ]),
     ).toThrow(/unknown skill/i);
@@ -74,10 +76,30 @@ describe("content registry", () => {
       buildRegistry([
         mod({
           skills: [skill],
-          characters: [{ id: "fx-c", maxHp: 3, skills: ["fx-s", "fx-s"] }],
+          characters: [
+            { id: "fx-c", maxHp: 3, skills: ["fx-s", "fx-s"], faction: "test-faction" },
+          ],
         }),
       ]),
     ).toThrow(/twice/i);
+  });
+
+  it("rejects a character with an empty faction", () => {
+    expect(() =>
+      buildRegistry([
+        mod({
+          characters: [{ id: "fx-c", maxHp: 3, skills: [], faction: "" }],
+        }),
+      ]),
+    ).toThrow(/faction/i);
+  });
+
+  it("rejects a character with a missing faction (untyped content)", () => {
+    // simulates content authored without TS's help, e.g. from JS or JSON
+    const untyped = { id: "fx-c", maxHp: 3, skills: [] } as unknown as CharacterDef;
+    expect(() =>
+      buildRegistry([mod({ characters: [untyped] })]),
+    ).toThrow(/faction/i);
   });
 
   it("accepts valid skill references and unknown-id getters throw", () => {
@@ -95,7 +117,7 @@ describe("content registry", () => {
     const r = buildRegistry([
       mod({
         skills: [skill],
-        characters: [{ id: "fx-c", maxHp: 3, skills: ["fx-s"] }],
+        characters: [{ id: "fx-c", maxHp: 3, skills: ["fx-s"], faction: "test-faction" }],
       }),
     ]);
     expect(r.character("fx-c").skills).toEqual(["fx-s"]);
@@ -106,7 +128,7 @@ describe("content registry", () => {
     const r = buildRegistry([
       mod({
         skills: [{ id: "x-marker" }],
-        characters: [{ id: "fx-c", maxHp: 3, skills: ["x-marker"] }],
+        characters: [{ id: "fx-c", maxHp: 3, skills: ["x-marker"], faction: "test-faction" }],
       }),
     ]);
     expect(r.skill("x-marker").id).toBe("x-marker");

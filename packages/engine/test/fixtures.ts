@@ -228,12 +228,12 @@ export const fixtures: ContentModule = {
     },
   ],
   characters: [
-    { id: "fx-vanilla", maxHp: 4, skills: [] },
-    { id: "fx-bear", maxHp: 4, skills: ["fx-tough"] },
-    { id: "fx-owl", maxHp: 3, skills: ["fx-alert"] },
-    { id: "fx-martyr", maxHp: 3, skills: ["fx-legacy"] },
-    { id: "fx-skittish", maxHp: 3, skills: ["fx-farsight"] },
-    { id: "fx-sentinel", maxHp: 4, skills: ["fx-echo"] },
+    { id: "fx-vanilla", maxHp: 4, skills: [], faction: "fx-north" },
+    { id: "fx-bear", maxHp: 4, skills: ["fx-tough"], faction: "fx-north" },
+    { id: "fx-owl", maxHp: 3, skills: ["fx-alert"], faction: "fx-west" },
+    { id: "fx-martyr", maxHp: 3, skills: ["fx-legacy"], faction: "fx-west" },
+    { id: "fx-skittish", maxHp: 3, skills: ["fx-farsight"], faction: "fx-east" },
+    { id: "fx-sentinel", maxHp: 4, skills: ["fx-echo"], faction: "fx-east" },
   ],
   modes: [
     {

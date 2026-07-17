@@ -69,7 +69,7 @@ export class Game {
     const state = initialState({
       players: cfg.players.map((p) => {
         const ch = registry.character(p.character);
-        return { id: p.id, character: { id: ch.id, maxHp: ch.maxHp } };
+        return { id: p.id, character: { id: ch.id, maxHp: ch.maxHp, faction: ch.faction } };
       }),
       draw: deck,
       rng,
