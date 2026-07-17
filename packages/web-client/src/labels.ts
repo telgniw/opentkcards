@@ -72,6 +72,8 @@ export const EN: LabelTable = {
   "skill.draw-raid.offer": "Skip your draw and raid up to two players' hands instead?",
   "skill.draw-plus-one": "Draw +1",
   "skill.draw-plus-one.offer": "Draw an extra card?",
+  "skill.lord-guard": "Lord Guard",
+  "skill.lord-guard.offer": "Call your guards to dodge this for you?",
   // characters and roles
   "char.berserker": "Berserker",
   "char.reaver": "Reaver",
@@ -107,6 +109,7 @@ export const EN: LabelTable = {
   "q.judged-retaliation": "Discard two hand cards, or take 1 damage from the avenger?",
   "q.pick-discard": "Pick a hand card to discard",
   "q.pick-raid-target": "Pick a player to raid",
+  "q.guard-dodge": "Play a dodge for the lord?",
   // options and zones
   "opt.yes": "Yes",
   "opt.no": "No",

@@ -10,6 +10,7 @@ import { seedRng } from "../src/rng.js";
 import { Game } from "../src/game.js";
 import { buildRegistry } from "../src/content.js";
 import { makeRulesQuery } from "../src/query.js";
+import { makeEffectContext } from "../src/ctx.js";
 
 function card(id: number): CardInstance {
   return { instanceId: id, defId: "fx-blank", suit: "spade", rank: 1 };
@@ -172,5 +173,20 @@ describe("play-phase counters", () => {
     expect(q.playsThisPlayPhase("a", "fx-zap")).toBe(2);
     expect(q.usesThisPlayPhase("b", "fx-zap")).toBe(0);
     expect(q.playsThisPlayPhase("b", "fx-zap")).toBe(0);
+  });
+
+  // T2 review rider: characterOf/factionOf had no direct facade assertion
+  // anywhere — only exercised incidentally through gameplay. Pin both read
+  // surfaces (RulesQuery and EffectContext) directly, since readers.ts
+  // composes the same StateReaders implementation into each.
+  it("RulesQuery and EffectContext both read characterOf/factionOf through the shared readers", () => {
+    const s = abPlayPhase();
+    const g = Game.forTest(s, buildRegistry([]));
+    const q = makeRulesQuery(g);
+    expect(q.characterOf("a")).toBe("fx-vanilla");
+    expect(q.factionOf("a")).toBe("fx-north");
+    const ctx = makeEffectContext(g, "a", "test");
+    expect(ctx.characterOf("a")).toBe("fx-vanilla");
+    expect(ctx.factionOf("a")).toBe("fx-north");
   });
 });

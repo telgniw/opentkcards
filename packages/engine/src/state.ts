@@ -1,10 +1,22 @@
 import type { CardInstance, GameEvent, PlayerId, ZoneRef } from "./events.js";
 import type { RngState } from "./rng.js";
 
+// The per-player character snapshot state carries — a stripped-down copy of
+// whatever CharacterDef (content.ts) fields are actually mechanics-relevant
+// mid-game (skills live only on the content-side def, looked up by id via
+// the registry). One alias shared by every site that stores or hands out
+// this exact shape: PlayerState.character below, InitialStateConfig's
+// per-player character field, and view.ts's SeatView.character.
+export interface CharacterInfo {
+  id: string;
+  maxHp: number;
+  faction: string;
+}
+
 export interface PlayerState {
   id: PlayerId;
   seat: number;
-  character: { id: string; maxHp: number; faction: string };
+  character: CharacterInfo;
   hp: number;
   maxHp: number;
   alive: boolean;
@@ -39,7 +51,7 @@ export interface GameState {
 }
 
 export interface InitialStateConfig {
-  players: { id: PlayerId; character: { id: string; maxHp: number; faction: string } }[];
+  players: { id: PlayerId; character: CharacterInfo }[];
   draw: CardInstance[];
   rng: RngState;
 }

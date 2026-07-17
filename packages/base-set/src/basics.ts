@@ -33,6 +33,10 @@ export const basics: CardDef[] = [
         count: ctxHasSkill(ctx, ctx.self, SKILL.doubleResponse) ? 2 : 1,
         prompt: "q.respond-dodge",
         context: { card, source: ctx.self, targets: [target] },
+        // "dodge": the content-meaningful tag the usurper's lord-guard skill
+        // (on-response-demanded) keys its `when` on — see ctx.ts's
+        // ResponseWindowOptions.demand
+        demand: "dodge",
         onPlayed: () => {},
         onAllDeclined: () => ctx.dealDamage(target, 1, { card }),
       });
