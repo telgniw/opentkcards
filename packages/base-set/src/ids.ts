@@ -34,6 +34,7 @@ export const SKILL = {
   judgmentNoDodge: "judgment-no-dodge",
   judgedRetaliation: "judged-retaliation",
   drawRaid: "draw-raid",
+  drawPlusOne: "draw-plus-one",
 } as const;
 
 export const CHARACTER = {
@@ -49,6 +50,7 @@ export const CHARACTER = {
   horseman: "horseman",
   avenger: "avenger",
   raider: "raider",
+  admiral: "admiral",
 } as const;
 
 export const ROLE = {

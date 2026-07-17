@@ -392,3 +392,41 @@ describe("draw-raid (raider)", () => {
     expect(s.hand("p1")).toHaveLength(2);
   });
 });
+
+describe("draw-plus-one (admiral)", () => {
+  it("accepting the offer draws a third card in the draw phase", () => {
+    const s = scenario([{ character: CHARACTER.admiral }, {}], { phases: "full" });
+    const drawBefore = s.g.state.draw.length;
+    // the on-phase-start offer arrives before the draw phase's body runs
+    expect(s.q().kind).toBe("skill-offer");
+    expect(s.q().to).toBe("p1");
+    s.choose("p1", "yes");
+    expect(s.hand("p1")).toHaveLength(3); // 1 bonus + the normal 2
+    expect(s.g.state.draw.length).toBe(drawBefore - 3);
+  });
+
+  it("declining leaves the normal draw of 2 untouched", () => {
+    const s = scenario([{ character: CHARACTER.admiral }, {}], { phases: "full" });
+    const drawBefore = s.g.state.draw.length;
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p1", "no");
+    expect(s.hand("p1")).toHaveLength(2);
+    expect(s.g.state.draw.length).toBe(drawBefore - 2);
+  });
+
+  // Composition note (not a test): no base-set character carries both
+  // draw-raid (raider) and draw-plus-one (admiral) — but if one ever did,
+  // would the raid's skip forfeit the bonus too? No. draw-raid's effect sets
+  // ctx.phase!.skipped = true, which only suppresses the phase's BODY (see
+  // turn.ts's PhaseFrame: `if (!this.payload!.skipped) this.body();` gates
+  // the normal 2-draw run). It does NOT remove other skills from the SAME
+  // on-phase-start firing: triggers.ts's TriggerQueueFrame walks one flat
+  // queue of eligible skills (seat order, then that seat's skills-array
+  // order) and offers each in turn regardless of what an earlier item in the
+  // queue did to `phase.skipped`. draw-plus-one's effect is a bare
+  // `ctx.draw(ctx.owner, 1)` — not conditioned on `phase.skipped` — so if it
+  // were queued after an accepted draw-raid, it would still fire and still
+  // draw. The naive assumption ("skip suppresses everything, so the bonus
+  // is forfeit too") does NOT hold for this implementation; flagged here
+  // per the composition note this test file is asked to carry.
+});

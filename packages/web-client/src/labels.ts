@@ -70,6 +70,8 @@ export const EN: LabelTable = {
   "skill.judged-retaliation.offer": "Judge the damage you just took?",
   "skill.draw-raid": "Draw Raid",
   "skill.draw-raid.offer": "Skip your draw and raid up to two players' hands instead?",
+  "skill.draw-plus-one": "Draw +1",
+  "skill.draw-plus-one.offer": "Draw an extra card?",
   // characters and roles
   "char.berserker": "Berserker",
   "char.reaver": "Reaver",
@@ -83,6 +85,7 @@ export const EN: LabelTable = {
   "char.horseman": "Horseman",
   "char.avenger": "Avenger",
   "char.raider": "Raider",
+  "char.admiral": "Admiral",
   "role.leader": "Leader",
   "role.guardian": "Guardian",
   "role.rebel": "Rebel",
