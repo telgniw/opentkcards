@@ -1,12 +1,18 @@
 // Exactly the timing points the engine fires today; targeting points arrive
-// with the base-set milestone, when content drives them.
+// with the base-set milestone, when content drives them. on-judgment-revealed
+// and after-judgment bracket a JudgmentFrame's verdict (see judgment.ts): the
+// former lets a skill modify the revealed card before the verdict reads it,
+// the latter lets a skill react to (or claim) the final card before whatever
+// is left falls to discard.
 export type TimingPoint =
   | "before-card-played"
   | "after-card-played"
   | "before-damage-applied"
   | "after-damage-applied"
   | "on-death"
-  | "on-phase-start";
+  | "on-phase-start"
+  | "on-judgment-revealed"
+  | "after-judgment";
 
 import type { Game } from "./game.js";
 import type { TriggerContext } from "./ctx.js";
@@ -19,7 +25,7 @@ import { player } from "./state.js";
 import { guardContent } from "./errors.js";
 
 export type TriggerData = Partial<
-  Pick<TriggerContext, "damage" | "playedCard" | "dying" | "phase">
+  Pick<TriggerContext, "damage" | "playedCard" | "dying" | "phase" | "judgment">
 >;
 
 interface EligibleSkill {

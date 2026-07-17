@@ -10,6 +10,7 @@ import { PlayLoopFrame } from "./play.js";
 import { DiscardToLimitFrame } from "./turn.js";
 import { ResponseWindowFrame, ChooseFrame } from "./respond.js";
 import { DamageFrame } from "./damage.js";
+import { JudgmentFrame } from "./judgment.js";
 
 export interface EffectContext {
   readonly self: PlayerId;
@@ -24,6 +25,18 @@ export interface EffectContext {
     amount: number,
     opts?: { source?: PlayerId; card?: CardInstance },
   ): void;
+  // Pushes a JudgmentFrame (judgment.ts): reveals the top draw card into
+  // resolution (cards-moved reason = opts.reason; reuses draw's
+  // reshuffle-on-empty behavior; fizzles silently — no events, onVerdict
+  // never runs — if draw AND discard are both empty), fires
+  // on-judgment-revealed, hands the CURRENT judgment card to opts.onVerdict,
+  // fires after-judgment, then discards whatever is still in the judgment
+  // slot (a claim skill may already have moved it to a hand). See
+  // JudgmentPayload for the modify/claim extension point later tasks use.
+  judge(opts: {
+    reason: string;
+    onVerdict: (card: Readonly<CardInstance>) => void;
+  }): void;
   moveCards(cards: number[], from: ZoneRef, to: ZoneRef, reason: string): void;
   openResponseWindow(opts: ResponseWindowOptions): void;
   chooseOption(
@@ -80,6 +93,22 @@ export interface DamagePayload {
   redirected?: { by: PlayerId };
 }
 
+// Mutable payload shared BY REFERENCE across a JudgmentFrame's two seams
+// (on-judgment-revealed, after-judgment) — the DamagePayload idiom. `card` is
+// this judgment's CURRENT card, tracked by instanceId rather than a cached
+// CardInstance: the frame always re-resolves it from state.resolution, never
+// a stale reference. This is the sole extension point later tasks need:
+//   - a modify skill (Task 5) moves the old card out of resolution, moves a
+//     replacement in, then reassigns `judgment.card` to the new instanceId;
+//     the frame's next stage picks up the swap automatically.
+//   - a claim skill (Task 6) moves the card at `judgment.card` out of
+//     resolution (e.g. into a hand); the frame's final discard-move finds
+//     nothing left in resolution and simply skips it.
+export interface JudgmentPayload {
+  player: PlayerId; // the player whose judgment this is
+  card: number; // instanceId of the card currently in the judgment slot
+}
+
 export interface TriggerContext extends EffectContext {
   owner: PlayerId; // owner of the triggering skill
   damage?: DamagePayload;
@@ -92,6 +121,8 @@ export interface TriggerContext extends EffectContext {
     cancelled?: boolean;
   };
   dying?: { player: PlayerId };
+  // on-judgment-revealed / after-judgment: see JudgmentPayload
+  judgment?: JudgmentPayload;
   // mutable payload for on-phase-start: setting skipped voids the phase body
   // (start/end events still pair; nothing inside the phase runs). Ruling:
   // last write wins within one pass — a later skill (seat order) may re-skip
@@ -144,6 +175,8 @@ export function makeEffectContext(
     draw: (id, n) => drawCards(g, id, n),
     dealDamage: (target, amount, opts) =>
       g._push(new DamageFrame(opts?.source ?? self, target, amount, opts?.card)),
+    judge: (opts) =>
+      g._push(new JudgmentFrame(self, opts.reason, opts.onVerdict, contentId)),
     moveCards: (cards, from, to, reason) =>
       g._emit({ t: "cards-moved", cards, from, to, reason }),
     openResponseWindow: (opts) =>
@@ -218,23 +251,34 @@ export function makeDeathContext(
   return { ...makeEffectContext(g, dead, contentId), state: g.state, killer };
 }
 
+// Ensures state.draw has at least one card on top, reshuffling the discard
+// pile into it first if draw is currently empty (same cards-moved +
+// deck-reshuffled events drawCards has always emitted for this case).
+// Returns false iff draw AND discard are both empty — nothing anywhere to
+// give; callers must fizzle rather than fabricate a card. Shared primitive:
+// drawCards and JudgmentFrame's reveal step both call this so the
+// reshuffle-on-empty behavior lives in exactly one place.
+export function ensureDrawAvailable(g: Game): boolean {
+  if (g.state.draw.length > 0) return true;
+  if (g.state.discard.length === 0) return false;
+  const ids = g.state.discard.map((c) => c.instanceId);
+  g._emit({
+    t: "cards-moved",
+    cards: ids,
+    from: { zone: "discard" },
+    to: { zone: "draw" },
+    reason: "reshuffle",
+  });
+  // In-place ordering shuffle: sanctioned non-event mutation. Card
+  // identity/conservation is untouched; determinism comes from state.rng.
+  shuffle(g.state.rng, g.state.draw);
+  g._emit({ t: "deck-reshuffled", count: ids.length });
+  return true;
+}
+
 export function drawCards(g: Game, id: PlayerId, n: number): void {
   for (let i = 0; i < n; i++) {
-    if (g.state.draw.length === 0) {
-      if (g.state.discard.length === 0) return; // no cards anywhere: draw fizzles
-      const ids = g.state.discard.map((c) => c.instanceId);
-      g._emit({
-        t: "cards-moved",
-        cards: ids,
-        from: { zone: "discard" },
-        to: { zone: "draw" },
-        reason: "reshuffle",
-      });
-      // In-place ordering shuffle: sanctioned non-event mutation. Card
-      // identity/conservation is untouched; determinism comes from state.rng.
-      shuffle(g.state.rng, g.state.draw);
-      g._emit({ t: "deck-reshuffled", count: ids.length });
-    }
+    if (!ensureDrawAvailable(g)) return; // no cards anywhere: draw fizzles
     // draw is non-empty here: either it already was, or the reshuffle refilled it
     const top = g.state.draw[g.state.draw.length - 1]!;
     g._emit({

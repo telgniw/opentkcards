@@ -226,6 +226,27 @@ export const fixtures: ContentModule = {
         },
       ],
     },
+    {
+      // forced: whenever the owner plays a card, they judge the top of the
+      // draw pile (ctx.judge) and draw 1 as a keepsake once the verdict
+      // lands — a minimal, generic exercise of the judgment op. No
+      // modify/claim consumer exists yet (later tasks add those); this
+      // fixture only proves reveal -> verdict -> discard wiring through
+      // content.
+      id: "fx-augur",
+      triggers: [
+        {
+          at: "after-card-played",
+          forced: true,
+          when: (ctx) => ctx.playedCard !== undefined && ctx.playedCard.player === ctx.owner,
+          effect: (ctx) =>
+            ctx.judge({
+              reason: "judgment",
+              onVerdict: () => ctx.draw(ctx.owner, 1),
+            }),
+        },
+      ],
+    },
   ],
   characters: [
     { id: "fx-vanilla", maxHp: 4, skills: [], faction: "fx-north" },
@@ -234,6 +255,7 @@ export const fixtures: ContentModule = {
     { id: "fx-martyr", maxHp: 3, skills: ["fx-legacy"], faction: "fx-west" },
     { id: "fx-skittish", maxHp: 3, skills: ["fx-farsight"], faction: "fx-east" },
     { id: "fx-sentinel", maxHp: 4, skills: ["fx-echo"], faction: "fx-east" },
+    { id: "fx-seer", maxHp: 4, skills: ["fx-augur"], faction: "fx-east" },
   ],
   modes: [
     {
