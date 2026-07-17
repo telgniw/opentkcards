@@ -4,6 +4,39 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGameServer, PROTOCOL_VERSION, type PlayerView, type RunningServer, type ServerMessage } from "@opencards/server";
 import { startBridge, type BridgeHandle } from "../src/bridge.js";
+import { mkView } from "./helpers.js";
+
+// a stand-in for the global WebSocket that lets a test drive startBridge's
+// onmessage handler directly with hand-built frames -- no real server, no
+// timing races, byte-identical views on demand.
+class FakeSocket {
+  static instances: FakeSocket[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((ev: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  sent: unknown[] = [];
+  constructor(public url: string) {
+    FakeSocket.instances.push(this);
+  }
+  send(data: string): void {
+    this.sent.push(JSON.parse(data));
+  }
+  close(): void {
+    /* no-op: nothing in these tests reads the close event */
+  }
+}
+
+function withFakeSocket(run: () => void): void {
+  const real = globalThis.WebSocket;
+  FakeSocket.instances.length = 0;
+  (globalThis as unknown as { WebSocket: unknown }).WebSocket = FakeSocket;
+  try {
+    run();
+  } finally {
+    (globalThis as unknown as { WebSocket: unknown }).WebSocket = real;
+  }
+}
 
 // minimal host harness over the built-in WebSocket (node >= 22)
 class HostClient {
@@ -53,6 +86,39 @@ it("creates its --dir when it does not exist", () => {
   expect(existsSync(join(nested, "game.log"))).toBe(true);
 });
 
+it("suppresses a repeated byte-identical view (renders the board once)", () => {
+  withFakeSocket(() => {
+    handle = startBridge({ url: "ws://fake", dir, name: "bridge", join: "XXXX", onExit: () => {} });
+    const sock = FakeSocket.instances[0]!;
+    const view = mkView();
+    const frame = JSON.stringify({ t: "view", view } satisfies Extract<ServerMessage, { t: "view" }>);
+    sock.onmessage!({ data: frame });
+    sock.onmessage!({ data: frame });
+    const log = readFileSync(join(dir, "game.log"), "utf8");
+    const boardHeader = `--- turn: ${view.turn!.active} / ${view.turn!.phase} | draw pile ${view.drawPileCount} ---`;
+    expect(log.split("\n").filter((l) => l === boardHeader)).toHaveLength(1);
+  });
+});
+
+it("names the question's addressee and folds the kind into auto-answer notes", () => {
+  withFakeSocket(() => {
+    handle = startBridge({ url: "ws://fake", dir, name: "bridge", join: "XXXX", onExit: () => {} });
+    const sock = FakeSocket.instances[0]!;
+    const question = {
+      id: "q7",
+      to: "seat-0",
+      kind: "play-phase-action",
+      prompt: "p",
+      options: [{ id: "o1", label: "pass", action: { type: "pass" as const } }],
+    };
+    const view: PlayerView = { ...mkView(), pending: { to: "seat-0", question } };
+    sock.onmessage!({ data: JSON.stringify({ t: "view", view } satisfies Extract<ServerMessage, { t: "view" }>) });
+    const log = readFileSync(join(dir, "game.log"), "utf8");
+    expect(log).toContain("QUESTION q7 play-phase-action to seat-0");
+    expect(log).toContain("(auto: only option for play-phase-action, submitted pass)");
+  });
+});
+
 it("joins a room, mirrors a question to files, and forwards a written answer", async () => {
   const url = `ws://127.0.0.1:${server.port}`;
   const host = new HostClient();
@@ -93,6 +159,10 @@ it("joins a room, mirrors a question to files, and forwards a written answer", a
         const logSoFar = readFileSync(join(dir, "game.log"), "utf8");
         expect(logSoFar).not.toContain("ANSWERING q1 option 2");
         expect(logSoFar).not.toContain("BAD ANSWER");
+        // the QUESTION line names who it is addressed to (this bridge's seat)
+        expect(logSoFar).toMatch(
+          new RegExp(`QUESTION ${pending.questionId} ${pending.kind} to seat-\\d+`),
+        );
         bridgeAnswered = pending.questionId;
         writeFileSync(join(dir, "answer.txt"), `${pending.questionId} 1\n`);
       }

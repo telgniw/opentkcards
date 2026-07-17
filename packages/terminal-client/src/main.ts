@@ -37,6 +37,9 @@ const send = (m: ClientMessage) => {
 let answering = false;
 let lastQuestionId = "";
 let lastView: Extract<ServerMessage, { t: "view" }> | null = null;
+// byte-identical views (e.g. a stale re-broadcast) carry no new information:
+// skip narration/render entirely rather than repeat them. Mirrors bridge.ts.
+let lastViewJson: string | null = null;
 // seat -> lobby name, refreshed from every room-state broadcast; after game
 // start the seat numbers are the engine seats, so the mapping stays correct
 let seatNames = new Map<number, string>();
@@ -63,7 +66,7 @@ async function promptAnswer(): Promise<void> {
   if (q.options.length === 1) {
     const only = q.options[0]!;
     console.log(renderQuestion(v)!);
-    console.log(`(auto: only option, submitted ${only.label})`);
+    console.log(`(auto: only option for ${q.kind}, submitted ${only.label})`);
     lastQuestionId = q.id;
     send({ t: "answer", questionId: q.id, optionId: only.id });
     return;
@@ -117,6 +120,9 @@ ws.onmessage = (ev) => {
       );
       break;
     case "view": {
+      const json = JSON.stringify(m.view);
+      if (json === lastViewJson) break;
+      lastViewJson = json;
       for (const line of narrator.update(m.view)) console.log(line);
       lastView = m;
       console.log(renderView(m.view, seatNames));
