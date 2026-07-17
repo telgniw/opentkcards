@@ -43,6 +43,11 @@ export interface StatModifiers {
   // in readers.ts); omit for an unconditional (non-LORD) bonus. The owner's
   // own contribution never qualifies regardless of this field: rescueValue
   // special-cases dying === contributor before any modifier is consulted.
+  // CAVEAT: gateRole keys OBSERVABLE behavior (whether a same-faction heal
+  // counts 1 or bonus+1) on a role value — a contributor can infer the
+  // result by watching whether their heal saved outright, so gating on a
+  // HIDDEN role would leak it through rescue arithmetic; safe only for a
+  // PUBLIC role (e.g. base-set's ROLE.leader, revealed at setup).
   rescueValueWithSameFaction?: { bonus: number; gateRole?: string };
 }
 

@@ -37,6 +37,7 @@ export const SKILL = {
   drawPlusOne: "draw-plus-one",
   lordGuard: "lord-guard",
   rescueBoost: "rescue-boost",
+  attackDivert: "attack-divert",
 } as const;
 
 export const CHARACTER = {
@@ -54,6 +55,7 @@ export const CHARACTER = {
   raider: "raider",
   admiral: "admiral",
   sovereign: "sovereign",
+  diverter: "diverter",
 } as const;
 
 export const ROLE = {

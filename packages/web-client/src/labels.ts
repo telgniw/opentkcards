@@ -77,6 +77,8 @@ export const EN: LabelTable = {
   // rescue-boost is a pure data modifier (no trigger at all): it is never
   // offered, so it carries no .offer key (see skills.ts's SKILL.rescueBoost)
   "skill.rescue-boost": "Rescue Boost",
+  "skill.attack-divert": "Attack Divert",
+  "skill.attack-divert.offer": "Discard a card to divert this attack to someone else?",
   // characters and roles
   "char.berserker": "Berserker",
   "char.reaver": "Reaver",
@@ -92,6 +94,7 @@ export const EN: LabelTable = {
   "char.raider": "Raider",
   "char.admiral": "Admiral",
   "char.sovereign": "Sovereign",
+  "char.diverter": "Diverter",
   "role.leader": "Leader",
   "role.guardian": "Guardian",
   "role.rebel": "Rebel",
@@ -114,6 +117,8 @@ export const EN: LabelTable = {
   "q.pick-discard": "Pick a hand card to discard",
   "q.pick-raid-target": "Pick a player to raid",
   "q.guard-dodge": "Play a dodge for the lord?",
+  "q.pick-divert-cost": "Pick a card to discard and divert this attack",
+  "q.pick-divert-target": "Pick who the attack transfers to",
   // options and zones
   "opt.yes": "Yes",
   "opt.no": "No",

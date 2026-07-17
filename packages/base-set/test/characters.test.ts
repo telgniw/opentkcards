@@ -27,6 +27,14 @@ describe("character factions (public data)", () => {
       [CHARACTER.raider]: "north",
       [CHARACTER.admiral]: "east",
       [CHARACTER.sovereign]: "east",
+      [CHARACTER.diverter]: "east",
     });
+  });
+
+  // Task 13 (diverter): east grows to 5 — deflector, abstainer, admiral,
+  // sovereign, diverter. A direct count pin, independent of the exact faction
+  // table above, so a future faction re-shuffle cannot silently drift it.
+  it("east faction has grown to 5 members with the diverter", () => {
+    expect(characters.filter((c) => c.faction === "east")).toHaveLength(5);
   });
 });

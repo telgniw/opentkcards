@@ -193,6 +193,16 @@ export function applyEvent(s: GameState, e: GameEvent): void {
           (s.turn.playPhasePlays[e.defId] ?? 0) + 1;
       }
       break;
+    case "play-retargeted": {
+      const meta = s.resolutionMeta[e.card];
+      if (!meta)
+        throw new Error(`play-retargeted: card ${e.card} has no resolution attribution`);
+      const i = meta.targets.indexOf(e.from);
+      if (i < 0)
+        throw new Error(`play-retargeted: ${e.from} is not a current target of card ${e.card}`);
+      meta.targets[i] = e.to;
+      break;
+    }
     case "game-started":
     case "phase-ended":
     case "deck-reshuffled":

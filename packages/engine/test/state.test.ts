@@ -97,6 +97,37 @@ describe("state/apply", () => {
   });
 });
 
+// T13: the retarget engine piece's state-truth half — resolutionMeta.
+describe("play-retargeted", () => {
+  function stateWithPlayedCard(): GameState {
+    const s = twoPlayerState();
+    applyEvent(s, { t: "cards-moved", cards: [1], from: { zone: "draw" }, to: { zone: "hand", owner: "p1" }, reason: "draw" });
+    applyEvent(s, { t: "cards-moved", cards: [1], from: { zone: "hand", owner: "p1" }, to: { zone: "resolution" }, reason: "play" });
+    applyEvent(s, { t: "card-played", player: "p1", card: 1, defId: "fx-blank", targets: ["p2"] });
+    return s;
+  }
+
+  it("replaces `from` with `to` in the card's resolutionMeta targets", () => {
+    const s = stateWithPlayedCard();
+    applyEvent(s, { t: "play-retargeted", card: 1, from: "p2", to: "p1" });
+    expect(s.resolutionMeta[1]).toEqual({ playedBy: "p1", targets: ["p1"] });
+  });
+
+  it("throws when the card has no resolution attribution", () => {
+    const s = twoPlayerState();
+    expect(() =>
+      applyEvent(s, { t: "play-retargeted", card: 1, from: "p2", to: "p1" }),
+    ).toThrow(/no resolution attribution/);
+  });
+
+  it("throws when `from` is not a current target of the card", () => {
+    const s = stateWithPlayedCard();
+    expect(() =>
+      applyEvent(s, { t: "play-retargeted", card: 1, from: "p1", to: "p2" }),
+    ).toThrow(/not a current target/);
+  });
+});
+
 describe("play-phase counters", () => {
   it("counts active player's uses and response plays during the play phase, resets on turn-started", () => {
     const s = initialState({

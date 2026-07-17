@@ -408,6 +408,38 @@ export const fixtures: ContentModule = {
         },
       ],
     },
+    {
+      // forced: T13 contract lock-in for ctx.retargetPlay (the retarget
+      // engine piece) — when the owner is the SOLE target of ANOTHER
+      // player's play, redirect it to the other alive player (deterministic:
+      // the first alive player who is neither the played card's own player
+      // nor this owner). Base-set's attack-divert (the diverter — optional,
+      // gated behind a cost pick and a target menu) is the real content
+      // consumer; this fixture only proves the event/frame/resolve/replay
+      // wiring in isolation, forced so no question is needed to exercise it.
+      id: "fx-divert",
+      triggers: [
+        {
+          at: "on-card-targeted",
+          forced: true,
+          when: (ctx) =>
+            ctx.playedCard !== undefined &&
+            ctx.playedCard.targets.length === 1 &&
+            ctx.playedCard.targets[0] === ctx.owner &&
+            ctx.playedCard.player !== ctx.owner &&
+            ctx
+              .alivePlayers()
+              .some((p) => p !== ctx.owner && p !== ctx.playedCard!.player),
+          effect: (ctx) => {
+            const pc = ctx.playedCard!;
+            const newTarget = ctx
+              .alivePlayers()
+              .find((p) => p !== ctx.owner && p !== pc.player)!;
+            ctx.retargetPlay(pc.card.instanceId, ctx.owner, newTarget);
+          },
+        },
+      ],
+    },
   ],
   characters: [
     { id: "fx-vanilla", maxHp: 4, skills: [], faction: "fx-north" },
@@ -439,6 +471,8 @@ export const fixtures: ContentModule = {
     // owner, fx-warden is the pure on-response-demanded witness
     { id: "fx-guarded", maxHp: 4, skills: ["fx-guard"], faction: "fx-north" },
     { id: "fx-warden", maxHp: 4, skills: ["fx-demand-witness"], faction: "fx-west" },
+    // T13: retarget engine-piece fixture (fx-divert — see above)
+    { id: "fx-diverted", maxHp: 4, skills: ["fx-divert"], faction: "fx-east" },
   ],
   modes: [
     {
