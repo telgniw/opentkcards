@@ -29,6 +29,8 @@ export const SKILL = {
   distanceMinusOne: "distance-minus-one",
   blackGuard: "black-guard",
   spadesAsHearts: "spades-as-hearts",
+  replaceJudgment: "replace-judgment",
+  claimJudgment: "claim-judgment",
 } as const;
 
 export const CHARACTER = {

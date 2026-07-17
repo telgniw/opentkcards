@@ -133,7 +133,7 @@ class TriggerQueueFrame extends Frame {
   // display-only question context for a skill offer, derived from whatever
   // payload this queue carries; built at ask time so a mutated damage
   // payload (redirects, reductions) is reported as it currently stands
-  private offerContext(): QuestionContext | undefined {
+  private offerContext(g: Game): QuestionContext | undefined {
     const d = this.data;
     if (d.damage)
       return {
@@ -150,6 +150,16 @@ class TriggerQueueFrame extends Frame {
         targets: [...d.playedCard.targets],
       };
     if (d.dying) return { targets: [d.dying.player] };
+    if (d.judgment)
+      // re-resolved from state, not cached: a modify skill earlier in this
+      // same seam's queue may have already reassigned judgment.card (the
+      // JudgmentPayload idiom — see ctx.ts), and a claim skill on a LATER
+      // after-judgment offer may have already moved the card out of
+      // resolution entirely, in which case `card` is correctly omitted.
+      return {
+        card: g.state.resolution.find((c) => c.instanceId === d.judgment!.card),
+        source: d.judgment.player,
+      };
     return undefined;
   }
 
@@ -207,7 +217,7 @@ class TriggerQueueFrame extends Frame {
         to: item.owner,
         kind: "skill-offer",
         prompt: `skill.${item.skillId}.offer`,
-        context: this.offerContext(),
+        context: this.offerContext(g),
         options: [
           { id: "yes", label: "opt.yes", action: { type: "choose", value: "yes" } },
           // literal id "no" is load-bearing: the server's PassPreferringAgent keys its disconnect-decline on it; renaming would silently degrade the fallback to a random pick on offers

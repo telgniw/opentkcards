@@ -4,6 +4,7 @@ import { JudgmentFrame } from "../src/judgment.js";
 import { fireTriggers } from "../src/triggers.js";
 import { buildView } from "../src/view.js";
 import { hashEvents, makeArtifact, replayArtifact } from "../src/replay.js";
+import { effectiveSuit } from "../src/suit.js";
 import { bareGame } from "./helpers.js";
 import { fixtures } from "./fixtures.js";
 import type { CardInstance } from "../src/events.js";
@@ -181,6 +182,68 @@ describe("JudgmentFrame", () => {
     // judging player (p1 = fx-trickster) carries the suit-override modifier
     expect(g.state.players[0]!.hand.length).toBe(before + 2);
     expect(g.state.discard.some((c) => c.instanceId === 500)).toBe(true);
+  });
+
+  // T4 review entry criterion (rider 2a), doubled with rider 1's context
+  // pin per the task note: fx-swapper carries fx-judge-swap (an optional
+  // on-judgment-revealed MODIFY skill that moves the old card to discard, a
+  // hand card into resolution, and reassigns ctx.judgment.card) alongside
+  // fx-suit-swap (the T5 suit-override modifier), so this single scenario
+  // locks: the skill-offer's context names the judged card + judging player
+  // BEFORE the swap; the verdict receives the REPLACEMENT card, not the
+  // originally revealed one; and the replacement's suit is still read
+  // through the judging player's own override (spade -> heart) even though
+  // it entered resolution well after that player's modifiers were fixed.
+  it("T4 contract: an on-judgment-revealed modify skill swaps the judgment card; the offer names the judged card and the verdict + suit-read see the replacement", () => {
+    const g = bareGame(["p1", "p2"], ["fx-swapper", "fx-vanilla"]);
+    const original: CardInstance = { instanceId: 810, defId: "fx-blank", suit: "heart", rank: 4 };
+    const replacement: CardInstance = { instanceId: 811, defId: "fx-blank", suit: "spade", rank: 9 };
+    g.state.draw.push(original);
+    g.state.players[0]!.hand.push(replacement);
+    let received: CardInstance | undefined;
+    g._push(
+      new JudgmentFrame("p1", "judgment", (c) => { received = c; }, "test"),
+    );
+    g._pump();
+    const q = g.pending!;
+    expect(q.kind).toBe("skill-offer");
+    // rider 1: the offer's context names the card under judgment and whose it is
+    expect(q.context).toEqual({ card: original, source: "p1" });
+    const r = g.submit({ player: "p1", questionId: q.id, optionId: "yes" });
+    expect(r.ok).toBe(true);
+    // the verdict saw the REPLACEMENT, not the originally revealed card
+    expect(received?.instanceId).toBe(811);
+    // the replaced card left immediately for discard (not held for the
+    // frame's own closing judgment-done move, which now applies to 811)
+    expect(g.state.discard.some((c) => c.instanceId === 810)).toBe(true);
+    expect(g.state.resolution.some((c) => c.instanceId === 810)).toBe(false);
+    // suit-view consequence (T5 contract): the REPLACEMENT is a raw spade,
+    // but reads as heart through the judging player's own suit-override
+    expect(received?.suit).toBe("spade");
+    expect(effectiveSuit(g.state, g.registry, "p1", received!)).toBe("heart");
+  });
+
+  // T4 review entry criterion (rider 2b): fx-claimer carries fx-judge-claim,
+  // an optional after-judgment CLAIM skill that moves the still-resolving
+  // judgment card into its own judging player's hand. Locks the other half
+  // of the T4 contract JudgmentFrame's doc comment promises: the frame's
+  // closing discard stage re-resolves from state and, finding nothing left
+  // in resolution, skips the move entirely (no judgment-done event at all).
+  it("T4 contract: an after-judgment claim skill moves the judgment card to a hand; the frame's final discard is skipped", () => {
+    const g = bareGame(["p1", "p2"], ["fx-claimer", "fx-vanilla"]);
+    g.state.draw.push(card(900));
+    g._push(new JudgmentFrame("p1", "judgment", () => {}, "test"));
+    g._pump();
+    const q = g.pending!;
+    expect(q.kind).toBe("skill-offer");
+    const r = g.submit({ player: "p1", questionId: q.id, optionId: "yes" });
+    expect(r.ok).toBe(true);
+    expect(g.state.players[0]!.hand.some((c) => c.instanceId === 900)).toBe(true);
+    expect(g.state.discard.some((c) => c.instanceId === 900)).toBe(false);
+    expect(g.state.resolution).toHaveLength(0);
+    expect(
+      g.eventLog.some((e) => e.t === "cards-moved" && e.reason === "judgment-done"),
+    ).toBe(false);
   });
 
   it("replay determinism: a config+commands replay of a judgment scenario yields an identical event log", async () => {

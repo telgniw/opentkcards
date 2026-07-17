@@ -168,9 +168,11 @@ export const skills: SkillDef[] = [
   { id: SKILL.distanceMinusOne, modifiers: { distanceToOthers: -1 } },
   // classic mechanic (forced/static): ALL of the owner's spade cards count as
   // heart cards wherever suit is read — hand cards (e.g. damage-redirect's
-  // heart-fuel requirement) and, per JudgmentPayload's contract, judgment
-  // cards when the owner is the JUDGING player. No trigger: pure modifier,
-  // applied wherever content reads ctx.effectiveSuit.
+  // heart-fuel requirement), judgment cards when the owner is the JUDGING
+  // player (JudgmentPayload's contract), and PLAYED cards when the owner is
+  // the player who PLAYED them (black-guard reads the attacker's overrides,
+  // not the wearer's — see equipment.ts). No trigger: pure modifier, applied
+  // wherever content reads ctx.effectiveSuit.
   { id: SKILL.spadesAsHearts, modifiers: { suitOverride: { from: "spade", to: "heart" } } },
   {
     // heal 1 after dealing damage to a target within distance 1 (forced)
@@ -219,6 +221,77 @@ export const skills: SkillDef[] = [
         effect: (ctx) => {
           ctx.phase!.skipped = true;
         },
+      },
+    ],
+  },
+  {
+    // classic optional mechanic: before ANY player's judgment card takes
+    // effect, the schemer may play a hand card to replace it. Owner
+    // restriction is deliberately absent — this fires on every judgment in
+    // the game, not just the schemer's own (contrast claim-judgment below).
+    // On pick: the replaced card goes to discard, the picked hand card
+    // becomes the new judgment card (ctx.judgment!.card reassigned — the
+    // JudgmentPayload idiom JudgmentFrame re-resolves on every read), and it
+    // inherits the same suit-read contract as any judgment card: read
+    // through the JUDGING player's overrides, not the schemer's own (see
+    // JudgmentPayload in ctx.ts).
+    id: SKILL.replaceJudgment,
+    triggers: [
+      {
+        at: "on-judgment-revealed",
+        forced: false,
+        when: (ctx) => ctx.judgment !== undefined && ctx.handOf(ctx.owner).length > 0,
+        effect: (ctx) => {
+          const judgment = ctx.judgment!;
+          const hand = ctx.handOf(ctx.owner);
+          ctx.chooseOption(
+            ctx.owner,
+            "q.pick-replace-judgment",
+            hand.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
+            (id) => {
+              const instanceId = Number(id.slice("card:".length));
+              if (!ctx.handOf(ctx.owner).some((c) => c.instanceId === instanceId)) return;
+              ctx.moveCards(
+                [judgment.card],
+                { zone: "resolution" },
+                { zone: "discard" },
+                "judgment-replaced",
+              );
+              ctx.moveCards(
+                [instanceId],
+                { zone: "hand", owner: ctx.owner },
+                { zone: "resolution" },
+                "judgment-replacement",
+              );
+              judgment.card = instanceId;
+            },
+          );
+        },
+      },
+    ],
+  },
+  {
+    // classic optional mechanic: after the PRODIGY'S OWN judgment card takes
+    // effect, he may gain it — mirrors claimDamageCard's mid-resolution-only
+    // guard (inResolution), but keyed off JudgmentPayload instead of
+    // DamagePayload. Restricted to the owner's own judgment (contrast
+    // replace-judgment above, which has no such restriction).
+    id: SKILL.claimJudgment,
+    triggers: [
+      {
+        at: "after-judgment",
+        forced: false,
+        when: (ctx) =>
+          ctx.judgment !== undefined &&
+          ctx.judgment.player === ctx.owner &&
+          ctx.inResolution(ctx.judgment.card),
+        effect: (ctx) =>
+          ctx.moveCards(
+            [ctx.judgment!.card],
+            { zone: "resolution" },
+            { zone: "hand", owner: ctx.owner },
+            "judgment-claimed",
+          ),
       },
     ],
   },

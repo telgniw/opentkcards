@@ -7,8 +7,18 @@ import { CHARACTER, SKILL } from "./ids.js";
 // land.
 export const characters: CharacterDef[] = [
   { id: CHARACTER.usurper, maxHp: 4, skills: [SKILL.claimDamageCard], faction: "north" },
-  { id: CHARACTER.schemer, maxHp: 3, skills: [SKILL.claimSourceCard], faction: "north" },
-  { id: CHARACTER.prodigy, maxHp: 3, skills: [SKILL.drawTwoDistribute], faction: "north" },
+  {
+    id: CHARACTER.schemer,
+    maxHp: 3,
+    skills: [SKILL.claimSourceCard, SKILL.replaceJudgment],
+    faction: "north",
+  },
+  {
+    id: CHARACTER.prodigy,
+    maxHp: 3,
+    skills: [SKILL.drawTwoDistribute, SKILL.claimJudgment],
+    faction: "north",
+  },
   {
     id: CHARACTER.deflector,
     maxHp: 3,
