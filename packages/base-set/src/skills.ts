@@ -414,7 +414,72 @@ export const skills: SkillDef[] = [
       },
     ],
   },
+  {
+    // classic optional mechanic (raider): at his OWN draw phase, skip the
+    // normal draw entirely and instead take one blind hand card each from
+    // up to two OTHER alive players who currently have hand cards — a
+    // physical grab (randomHandCard), never a chosen card. Phase-skip
+    // mechanism mirrors skip-discard above (ctx.phase!.skipped = true), just
+    // keyed to the DRAW phase instead of discard. All-or-nothing once
+    // accepted: the draw is skipped the moment the offer is taken, even if
+    // the raider only ends up raiding one victim (see raidTargets below) —
+    // there is exactly one skip decision, not a per-victim re-offer of the
+    // skip itself (contrast draw-two-distribute's activateDistribute, which
+    // re-offers across damage POINTS, not within one pick sequence).
+    id: SKILL.drawRaid,
+    triggers: [
+      {
+        at: "on-phase-start",
+        forced: false,
+        when: (ctx) =>
+          ctx.phase?.id === "draw" &&
+          ctx.phase.player === ctx.owner &&
+          fromAnchor(ctx.alivePlayers(), ctx.owner, true).some(
+            (p) => ctx.handOf(p).length > 0,
+          ),
+        effect: (ctx) => {
+          ctx.phase!.skipped = true;
+          raidTargets(ctx, [], 2);
+        },
+      },
+    ],
+  },
 ];
+
+// Sequential target picks, mirroring distributePoint's give-one-then-the-
+// other recursion below (skills.ts): the FIRST pick is mandatory — the
+// binding's own `when` already proved at least one candidate exists — and
+// carries no bail-out option. The SECOND pick is optional: its choice list
+// carries a literal "stop" entry alongside whatever candidate(s) remain,
+// the raid's own stand-in for giveOne's self-target "keep" no-op (there is
+// no sensible "raid self", so a dedicated stop id fills that role instead).
+// Candidates are recomputed fresh at every step — via fromAnchor's
+// clockwise-from-owner order, filtered to current hand-carriers minus
+// whoever is already picked — rather than cached from the initial when
+// check, because the first steal can empty a victim's hand and this list
+// must reflect that. When recomputed candidates are empty (the lone
+// candidate was just picked, or exhausted the "up to two" cap), the
+// function returns without asking anything further: the classic "up to
+// two" cap on `remaining`, and the natural depletion of who still has
+// cards, meet at the same early-return.
+function raidTargets(ctx: TriggerContext, picked: PlayerId[], remaining: number): void {
+  if (remaining <= 0) return;
+  const candidates = fromAnchor(ctx.alivePlayers(), ctx.owner, true).filter(
+    (p) => !picked.includes(p) && ctx.handOf(p).length > 0,
+  );
+  if (candidates.length === 0) return;
+  const choices = candidates.map((p) => ({ id: p, label: `seat.${p}` }));
+  // the stop affordance only ever appears on the SECOND pick (picked.length
+  // > 0): the first pick is mandatory once the skip is accepted
+  const options = picked.length > 0 ? [...choices, { id: "stop", label: "opt.stop-raid" }] : choices;
+  ctx.chooseOption(ctx.owner, "q.pick-raid-target", options, (id) => {
+    if (id === "stop") return;
+    const card = ctx.randomHandCard(id);
+    if (card)
+      ctx.moveCards([card.instanceId], { zone: "hand", owner: id }, { zone: "hand", owner: ctx.owner }, "raid");
+    raidTargets(ctx, [...picked, id], remaining - 1);
+  });
+}
 
 // `remaining` sequential picks: the SOURCE sees their own hand (unlike
 // claim-source-card's blind pick from an OPPONENT's hand) and names exactly

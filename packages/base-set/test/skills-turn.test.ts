@@ -266,3 +266,105 @@ describe("distance-minus-one (horseman)", () => {
     expect(s.hp("p3")).toBe(3);
   });
 });
+
+describe("draw-raid (raider)", () => {
+  it("raids two players: one blind hand card each, forfeiting the normal draw entirely", () => {
+    const s = scenario(
+      [
+        { character: CHARACTER.raider },
+        { hand: ["attack"] },
+        { hand: ["dodge"] },
+      ],
+      { phases: "full" },
+    );
+    const drawBefore = s.g.state.draw.length;
+    // the on-phase-start offer arrives before the draw phase's body runs
+    expect(s.q().kind).toBe("skill-offer");
+    expect(s.q().to).toBe("p1");
+    s.choose("p1", "yes");
+    // first pick: both p2 and p3 carry hand cards, clockwise from the raider
+    expect(s.q().kind).toBe("choose");
+    expect(s.q().to).toBe("p1");
+    expect(s.q().options.map((o) => o.id).sort()).toEqual(["p2", "p3"]);
+    s.choose("p1", "p2");
+    // second pick: p3 remains, alongside the stop affordance
+    expect(s.q().kind).toBe("choose");
+    expect(s.q().options.map((o) => o.id).sort()).toEqual(["p3", "stop"]);
+    s.choose("p1", "p3");
+    expect(s.hand("p1").sort()).toEqual(["attack", "dodge"]);
+    expect(s.hand("p2")).toHaveLength(0);
+    expect(s.hand("p3")).toHaveLength(0);
+    expect(s.g.state.draw.length).toBe(drawBefore); // no normal draw happened
+  });
+
+  it("declined: the normal draw of 2 proceeds untouched", () => {
+    const s = scenario(
+      [
+        { character: CHARACTER.raider },
+        { hand: ["attack"] },
+        { hand: ["dodge"] },
+      ],
+      { phases: "full" },
+    );
+    const drawBefore = s.g.state.draw.length;
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p1", "no");
+    expect(s.hand("p1")).toHaveLength(2); // drew 2, no raid
+    expect(s.hand("p2")).toEqual(["attack"]);
+    expect(s.hand("p3")).toEqual(["dodge"]);
+    expect(s.g.state.draw.length).toBe(drawBefore - 2);
+  });
+
+  it("only hand-carrying players appear in the target menu", () => {
+    const s = scenario(
+      [
+        { character: CHARACTER.raider },
+        { hand: ["attack"] },
+        {}, // empty hand: absent from the menu
+        { hand: ["dodge"] },
+      ],
+      { phases: "full" },
+    );
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p1", "yes");
+    expect(s.q().kind).toBe("choose");
+    expect(s.q().options.map((o) => o.id).sort()).toEqual(["p2", "p4"]); // p3 excluded
+  });
+
+  it("exactly one valid target: raids just that one and still forfeits the draw", () => {
+    const s = scenario(
+      [
+        { character: CHARACTER.raider },
+        { hand: ["attack"] },
+        {},
+      ],
+      { phases: "full" },
+    );
+    const drawBefore = s.g.state.draw.length;
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p1", "yes");
+    // mandatory first pick: no stop affordance offered here
+    expect(s.q().options.map((o) => o.id)).toEqual(["p2"]);
+    s.choose("p1", "p2");
+    expect(s.hand("p1")).toEqual(["attack"]);
+    expect(s.hand("p2")).toHaveLength(0);
+    expect(s.g.state.draw.length).toBe(drawBefore); // still no normal draw
+    // no second pick offered: the only candidate is already spent; turn moves on
+    expect(s.q().kind).toBe("play-phase-action");
+  });
+
+  it("no other player holds a hand card: the skill is never offered", () => {
+    const s = scenario(
+      [
+        { character: CHARACTER.raider },
+        {},
+        {},
+      ],
+      { phases: "full" },
+    );
+    // the on-phase-start when-guard fails: normal draw runs silently
+    expect(s.q().kind).toBe("play-phase-action");
+    expect(s.q().to).toBe("p1");
+    expect(s.hand("p1")).toHaveLength(2);
+  });
+});

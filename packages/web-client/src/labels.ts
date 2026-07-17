@@ -68,6 +68,8 @@ export const EN: LabelTable = {
   "skill.judgment-no-dodge.offer": "Judge? A red verdict locks the target's dodge.",
   "skill.judged-retaliation": "Judged Retaliation",
   "skill.judged-retaliation.offer": "Judge the damage you just took?",
+  "skill.draw-raid": "Draw Raid",
+  "skill.draw-raid.offer": "Skip your draw and raid up to two players' hands instead?",
   // characters and roles
   "char.berserker": "Berserker",
   "char.reaver": "Reaver",
@@ -80,6 +82,7 @@ export const EN: LabelTable = {
   "char.prodigy": "Prodigy",
   "char.horseman": "Horseman",
   "char.avenger": "Avenger",
+  "char.raider": "Raider",
   "role.leader": "Leader",
   "role.guardian": "Guardian",
   "role.rebel": "Rebel",
@@ -100,12 +103,14 @@ export const EN: LabelTable = {
   "q.pick-replace-judgment": "Pick a hand card to replace the judgment",
   "q.judged-retaliation": "Discard two hand cards, or take 1 damage from the avenger?",
   "q.pick-discard": "Pick a hand card to discard",
+  "q.pick-raid-target": "Pick a player to raid",
   // options and zones
   "opt.yes": "Yes",
   "opt.no": "No",
   "opt.pass": "Pass",
   "opt.discard-two": "Discard two cards",
   "opt.take-damage": "Take 1 damage",
+  "opt.stop-raid": "Stop raiding",
   "zone.hand": "Hand (random card)",
   // ui chrome
   "ui.player-name": "Your name",

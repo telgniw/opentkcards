@@ -211,6 +211,8 @@ describe("judged-retaliation (avenger)", () => {
   // is always a real player, never null. The guard in judged-retaliation's
   // `when` (ctx.damage.source !== null) is therefore currently unreachable
   // through base-set content alone, exactly like claim-judgment's own
-  // documented unreachable-until-a-broader-producer note above — recorded
-  // here rather than exercised by a scenario, since none exists to write.
+  // documented unreachable-until-a-broader-producer note in src/skills.ts
+  // (not "above" — that note lives in the SKILL.claimJudgment block, not
+  // this test file) — recorded here rather than exercised by a scenario,
+  // since none exists to write.
 });

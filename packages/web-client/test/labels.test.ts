@@ -31,7 +31,9 @@ describe("t", () => {
       "q.respond-attack", "q.activate-again", "q.give-card",
       "q.pick-heart", "q.pick-transfer-target", "q.pick-zone",
       "q.pick-replace-judgment", "q.judged-retaliation", "q.pick-discard",
+      "q.pick-raid-target",
       "opt.yes", "opt.no", "opt.pass", "opt.discard-two", "opt.take-damage",
+      "opt.stop-raid",
       "zone.hand",
     ];
     for (const k of wire) expect(EN[k], k).toBeDefined();
@@ -48,6 +50,9 @@ describe("t", () => {
     // Task 9 (avenger): judged-retaliation itself, plus the new character
     expect(EN["skill.judged-retaliation.offer"]).toBeDefined();
     expect(EN["char.avenger"]).toBeDefined();
+    // Task 10 (raider): draw-raid itself, plus the new character
+    expect(EN["skill.draw-raid.offer"]).toBeDefined();
+    expect(EN["char.raider"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {
