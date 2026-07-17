@@ -58,7 +58,7 @@ console.log(`completed ${report.completed}/${games}`);
 console.log(
   `stats: avg-turns ${report.stats.avgTurns.toFixed(1)}, wins ` +
     ["leader", "rebel", "traitor"]
-      .map((f) => `${f} ${report.stats.winsByFaction[f] ?? 0}`)
+      .map((f) => `${f} ${report.stats.winsByRole[f] ?? 0}`)
       .join(", "),
 );
 for (const f of report.failures) console.error(`seed ${f.seed}: ${f.error}`);
