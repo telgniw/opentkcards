@@ -55,8 +55,11 @@ describe("batch", () => {
     // his own attacks and can lock a target's dodge, changing bot behavior
     // (and downstream seeded outcomes) for this fixed seed. Interim policy
     // still applies.
+    // Updated again for Task 9 (judged-retaliation): the avenger joins the
+    // character pool, shifting seeded deals for every player count. Interim
+    // policy still applies.
     expect(report.stats.winsByRole).toEqual({ leader: 2, rebel: 8 });
-    expect(report.stats.avgTurns).toBeCloseTo(38.8, 10);
+    expect(report.stats.avgTurns).toBeCloseTo(35.6, 10);
     // same seed, same report: the whole report object is deterministic
     expect(await runBatch(opts)).toEqual(report);
   });

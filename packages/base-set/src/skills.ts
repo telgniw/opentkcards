@@ -1,4 +1,4 @@
-import type { SkillDef, TriggerContext } from "@opencards/engine";
+import type { PlayerId, SkillDef, TriggerContext } from "@opencards/engine";
 import { CARD, SKILL, TRICK_IDS } from "./ids.js";
 import { fromAnchor } from "./order.js";
 
@@ -353,7 +353,98 @@ export const skills: SkillDef[] = [
       },
     ],
   },
+  {
+    // classic optional mechanic (avenger): after the AVENGER's OWN owner
+    // takes damage from a real source, he may judge (ctx.judge's judging
+    // player is always ctx.self, i.e. ctx.owner here — same idiom as
+    // judgment-no-dodge above). If the verdict is NOT a heart — read through
+    // the AVENGER's own suit overrides, since he is the JUDGING player, per
+    // JudgmentPayload's contract — the damage SOURCE (not the avenger) picks
+    // one of two branches: discard two of their own hand cards, or take 1
+    // damage sourced FROM the avenger.
+    //
+    // Sourceless damage (damage.source === null) has no path through any
+    // base-set card today (see test/judgment-skills.test.ts's note by the
+    // scenario suite) — the `source !== null` guard is forward-compatible
+    // defense, same posture as claim-judgment's own documented
+    // currently-unreachable guard elsewhere in this file.
+    id: SKILL.judgedRetaliation,
+    triggers: [
+      {
+        at: "after-damage-applied",
+        forced: false,
+        when: (ctx) =>
+          ctx.damage !== undefined &&
+          ctx.damage.target === ctx.owner &&
+          ctx.damage.applied &&
+          ctx.damage.source !== null &&
+          ctx.alivePlayers().includes(ctx.damage.source),
+        effect: (ctx) => {
+          const source = ctx.damage!.source!;
+          ctx.judge({
+            reason: "judgment",
+            onVerdict: (card) => {
+              if (ctx.effectiveSuit(ctx.owner, card) === "heart") return; // red heart: no retaliation
+              // Classic ruling: with fewer than two hand cards, the source
+              // cannot pick the discard branch — it is simply never offered,
+              // forcing the damage branch (still asked, so the source
+              // confirms it explicitly rather than the engine auto-firing).
+              const choices = [
+                ...(ctx.handOf(source).length >= 2
+                  ? [{ id: "discard", label: "opt.discard-two" }]
+                  : []),
+                { id: "damage", label: "opt.take-damage" },
+              ];
+              ctx.chooseOption(
+                source,
+                "q.judged-retaliation",
+                choices,
+                (id) => {
+                  if (id === "discard") pickDiscards(ctx, source, 2);
+                  // no explicit opts.source: ctx.self here is the AVENGER
+                  // (ctx.owner) — dealDamage's default source is self, so
+                  // this attributes the damage to him, not the source
+                  else ctx.dealDamage(source, 1, {});
+                },
+                { source: ctx.owner, targets: [source] },
+              );
+            },
+          });
+        },
+      },
+    ],
+  },
 ];
+
+// `remaining` sequential picks: the SOURCE sees their own hand (unlike
+// claim-source-card's blind pick from an OPPONENT's hand) and names exactly
+// which cards to discard, one at a time — mirrors distributePoint's
+// recursive give-one-then-the-other shape below, adapted to a discard
+// instead of a hand-to-hand transfer. The forced-branch guard in this
+// skill's effect only offers "discard" with >=2 hand cards to start, so the
+// empty-hand defensive check below is currently unreachable — kept as
+// forward-compatible defense should that guard's threshold ever change.
+function pickDiscards(ctx: TriggerContext, source: PlayerId, remaining: number): void {
+  if (remaining <= 0) return;
+  const hand = ctx.handOf(source);
+  if (hand.length === 0) return;
+  ctx.chooseOption(
+    source,
+    "q.pick-discard",
+    hand.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
+    (id) => {
+      const instanceId = Number(id.slice("card:".length));
+      ctx.moveCards(
+        [instanceId],
+        { zone: "hand", owner: source },
+        { zone: "discard" },
+        "judged-retaliation-discard",
+      );
+      pickDiscards(ctx, source, remaining - 1);
+    },
+    { source: ctx.owner, targets: [source] },
+  );
+}
 
 function activateDistribute(ctx: TriggerContext, points: number): void {
   if (points <= 0) return;

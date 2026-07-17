@@ -1,6 +1,7 @@
 import {
   Game,
   type CardDef,
+  type CardInstance,
   type CharacterDef,
   type ContentModule,
   type GameEvent,
@@ -208,4 +209,26 @@ export class Scenario {
 
 export function scenario(seats: SeatSpec[], opts?: ConstructorParameters<typeof Scenario>[1]): Scenario {
   return new Scenario(seats, opts);
+}
+
+// Direct state surgery on the seeded draw pile: reorders an existing draw
+// card matching `pred` to the top (both JudgmentFrame's reveal and draw()
+// consume from the END of state.draw) rather than fabricating a new one,
+// mirroring the established engine-test pattern (e.g. engine/test/
+// judgment.test.ts pushes a specific card to the top of state.draw before
+// pumping a JudgmentFrame). Unlike those bare-engine tests, a Scenario's Game
+// is built via Game.create, which DOES enforce card-conservation invariants
+// — so reordering an existing card, never inventing one, is load-bearing:
+// fabricating a card would trip the "extra card" invariant on the next emit.
+// CAVEAT — no intervening draws: this rigs raw state once, ahead of time;
+// it does not track further draws. Any draw that consumes from the pile
+// BEFORE the draw or judgment under test (an intervening draw phase, a
+// draw-two trick, an earlier judgment) takes the rigged card first and
+// invalidates the rig. Callers must rig immediately before the specific
+// draw/judgment they are targeting.
+export function rigDraw(s: Scenario, pred: (c: CardInstance) => boolean): void {
+  const idx = s.g.state.draw.findIndex(pred);
+  if (idx < 0) throw new Error("rigDraw: no matching card left in the draw pile");
+  const [card] = s.g.state.draw.splice(idx, 1);
+  s.g.state.draw.push(card!);
 }

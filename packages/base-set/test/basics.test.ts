@@ -4,8 +4,11 @@ import { COPIES } from "../src/deck.js";
 import { baseSet, TRICK_IDS } from "../src/index.js";
 
 describe("roster", () => {
-  it("is complete at 10 characters", () => {
-    expect(baseSet.characters).toHaveLength(10);
+  // 10 at the base-set milestone; C3 extends it one character per task
+  // starting with avenger (Task 9) — see characters.test.ts for the exact
+  // per-character faction pin this count summarizes.
+  it("is complete at 11 characters", () => {
+    expect(baseSet.characters).toHaveLength(11);
   });
 });
 
