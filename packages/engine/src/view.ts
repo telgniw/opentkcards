@@ -1,11 +1,11 @@
 import type { CardInstance, PlayerId } from "./events.js";
 import type { Question } from "./questions.js";
-import type { GameState } from "./state.js";
+import type { CharacterInfo, GameState } from "./state.js";
 
 export interface SeatView {
   player: PlayerId;
   seat: number; // explicit: agents must not depend on array order
-  character: { id: string; maxHp: number; faction: string };
+  character: CharacterInfo;
   hp: number;
   maxHp: number;
   alive: boolean;

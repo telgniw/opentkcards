@@ -7,7 +7,12 @@ import { CHARACTER, SKILL } from "./ids.js";
 // the pin in test/characters.test.ts extends this table as new characters
 // land.
 export const characters: CharacterDef[] = [
-  { id: CHARACTER.usurper, maxHp: 4, skills: [SKILL.claimDamageCard], faction: "north" },
+  {
+    id: CHARACTER.usurper,
+    maxHp: 4,
+    skills: [SKILL.claimDamageCard, SKILL.lordGuard],
+    faction: "north",
+  },
   {
     id: CHARACTER.schemer,
     maxHp: 3,

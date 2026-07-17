@@ -20,6 +20,7 @@ export type {
   EffectContext,
   JudgmentPayload,
   PhaseContext,
+  RespondDemandPayload,
   ResponseWindowOptions,
   TriggerContext,
 } from "./ctx.js";

@@ -31,7 +31,7 @@ describe("t", () => {
       "q.respond-attack", "q.activate-again", "q.give-card",
       "q.pick-heart", "q.pick-transfer-target", "q.pick-zone",
       "q.pick-replace-judgment", "q.judged-retaliation", "q.pick-discard",
-      "q.pick-raid-target",
+      "q.pick-raid-target", "q.guard-dodge",
       "opt.yes", "opt.no", "opt.pass", "opt.discard-two", "opt.take-damage",
       "opt.stop-raid",
       "zone.hand",
@@ -56,6 +56,10 @@ describe("t", () => {
     // Task 11 (admiral): draw-plus-one itself, plus the new character
     expect(EN["skill.draw-plus-one.offer"]).toBeDefined();
     expect(EN["char.admiral"]).toBeDefined();
+    // Task 8 (usurper's lord-guard): the skill offer plus the guard sub-poll
+    // prompt; char.usurper already existed
+    expect(EN["skill.lord-guard.offer"]).toBeDefined();
+    expect(EN["q.guard-dodge"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {

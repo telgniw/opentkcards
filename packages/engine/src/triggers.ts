@@ -9,7 +9,18 @@
 // THIS play (see CardPlayFrame.responseLocked and ctx.ts's lockResponse/
 // isResponseLocked). It fires unconditionally regardless of target count —
 // a zero-target play (e.g. base-set's draw-two trick) still reaches this
-// seam, with playedCard.targets simply an empty array.
+// seam, with playedCard.targets simply an empty array. on-response-demanded
+// fires from within ResponseWindowFrame (respond.ts), once per still-unmet
+// card of an open response window's demand, immediately before that window
+// is about to ask its CURRENT responder — never for a responder skipped as
+// already-dead (an auto-skip path never reaches this seam at all). The
+// demand itself is opaque to the engine (ResponseWindowOptions.demand, a
+// content-set tag — e.g. base-set's attack sets "dodge"); a skill bound
+// here may open its OWN nested response window (a sub-poll) and, on an
+// accepted contribution, call the payload's `satisfy` hook to answer the
+// outer window's current ask as if the asked player had played it
+// themselves. Base-set's lord-guard (the usurper's LEADER-gated skill) is
+// the first consumer; see ctx.ts's RespondDemandPayload.
 export type TimingPoint =
   | "before-card-played"
   | "on-card-targeted"
@@ -19,7 +30,8 @@ export type TimingPoint =
   | "on-death"
   | "on-phase-start"
   | "on-judgment-revealed"
-  | "after-judgment";
+  | "after-judgment"
+  | "on-response-demanded";
 
 import type { Game } from "./game.js";
 import type { TriggerContext } from "./ctx.js";
@@ -32,7 +44,10 @@ import { player } from "./state.js";
 import { guardContent } from "./errors.js";
 
 export type TriggerData = Partial<
-  Pick<TriggerContext, "damage" | "playedCard" | "dying" | "phase" | "judgment">
+  Pick<
+    TriggerContext,
+    "damage" | "playedCard" | "dying" | "phase" | "judgment" | "respond"
+  >
 >;
 
 interface EligibleSkill {
@@ -157,6 +172,7 @@ class TriggerQueueFrame extends Frame {
         targets: [...d.playedCard.targets],
       };
     if (d.dying) return { targets: [d.dying.player] };
+    if (d.respond) return { targets: [d.respond.to], needed: d.respond.count };
     if (d.judgment)
       // re-resolved from state, not cached: a modify skill earlier in this
       // same seam's queue may have already reassigned judgment.card (the

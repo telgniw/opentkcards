@@ -299,3 +299,124 @@ describe("N-card response windows", () => {
     expect(g.state.discard.some((card) => card.instanceId === 963)).toBe(true);
   });
 });
+
+// T8: response delegation (on-response-demanded). fx-guard (owned by the
+// ASKED responder) opens its own sub-poll over other alive players and, on
+// an accepted contribution, calls ctx.respond.satisfy to answer the outer
+// window AS the asked responder — see fixtures.ts and ctx.ts's
+// RespondDemandPayload for the full shape; base-set's lord-guard is the
+// first real consumer (see base-set/test/skills-lord-guard.test.ts).
+describe("response delegation (on-response-demanded)", () => {
+  const shield = (instanceId: number): CardInstance => ({
+    instanceId,
+    defId: "fx-shield",
+    suit: "diamond",
+    rank: 8,
+  });
+
+  it("volunteer's card leaves the volunteer's hand and the outer window completes for the asked player", () => {
+    const g = bareGame(["a", "b", "c"], ["fx-vanilla", "fx-guarded", "fx-vanilla"]);
+    const c = g.state.players[2]!;
+    c.hand.push(shield(970));
+    let onPlayedBy: string | undefined;
+    let onPlayedCards: number[] = [];
+    let declined = 0;
+    g._push(
+      new ResponseWindowFrame(
+        {
+          responders: ["b"],
+          accept: (card) => card.defId === "fx-shield",
+          demand: "fx-guard-demand",
+          prompt: "q.respond-shield",
+          onPlayed: (by, cards) => {
+            onPlayedBy = by;
+            onPlayedCards = cards.map((c2) => c2.instanceId);
+          },
+          onAllDeclined: () => declined++,
+        },
+        "test",
+      ),
+    );
+    g._pump();
+    expect(g.pending!.kind).toBe("skill-offer");
+    expect(g.pending!.to).toBe("b");
+    g.submit({ player: "b", questionId: g.pending!.id, optionId: "yes" });
+    // sub-poll candidates: every OTHER alive player (a, c); a has no shield
+    expect(g.pending!.to).toBe("a");
+    g.submit({ player: "a", questionId: g.pending!.id, optionId: "pass" });
+    expect(g.pending!.to).toBe("c");
+    g.submit({ player: "c", questionId: g.pending!.id, optionId: "respond:970" });
+    // attributed to b (the asked player), never c (who actually paid)
+    expect(onPlayedBy).toBe("b");
+    expect(onPlayedCards).toEqual([970]);
+    expect(declined).toBe(0);
+    expect(g.state.discard.some((card) => card.instanceId === 970)).toBe(true);
+    expect(c.hand.some((card) => card.instanceId === 970)).toBe(false);
+    expect(g.pending).toBeNull(); // window fully resolved, nothing left to ask
+  });
+
+  it("sub-poll all-decline returns to the asked player's normal ask", () => {
+    const g = bareGame(["a", "b", "c"], ["fx-vanilla", "fx-guarded", "fx-vanilla"]);
+    const b = g.state.players[1]!;
+    b.hand.push(shield(971));
+    let onPlayedBy: string | undefined;
+    let declined = 0;
+    g._push(
+      new ResponseWindowFrame(
+        {
+          responders: ["b"],
+          accept: (card) => card.defId === "fx-shield",
+          demand: "fx-guard-demand",
+          prompt: "q.respond-shield",
+          onPlayed: (by) => {
+            onPlayedBy = by;
+          },
+          onAllDeclined: () => declined++,
+        },
+        "test",
+      ),
+    );
+    g._pump();
+    g.submit({ player: "b", questionId: g.pending!.id, optionId: "yes" });
+    // neither guard candidate (a, c) holds a shield: both decline
+    expect(g.pending!.to).toBe("a");
+    g.submit({ player: "a", questionId: g.pending!.id, optionId: "pass" });
+    expect(g.pending!.to).toBe("c");
+    g.submit({ player: "c", questionId: g.pending!.id, optionId: "pass" });
+    // no lost pass, no double-ask: falls straight through to b's own ask
+    expect(g.pending!.kind).toBe("response-window");
+    expect(g.pending!.to).toBe("b");
+    expect(g.pending!.options.some((o) => o.id === "respond:971")).toBe(true);
+    g.submit({ player: "b", questionId: g.pending!.id, optionId: "respond:971" });
+    expect(onPlayedBy).toBe("b");
+    expect(declined).toBe(0);
+    expect(g.state.discard.some((card) => card.instanceId === 971)).toBe(true);
+  });
+
+  it("fires only when a responder is actually about to be asked (not for auto-skip paths)", () => {
+    const g = bareGame(["a", "b", "c"], ["fx-vanilla", "fx-warden", "fx-vanilla"]);
+    // material for fx-warden's forced draw to consume IF the seam wrongly
+    // fired for the dead responder below (an empty pile would fizzle the
+    // draw silently either way, making the assertion vacuous)
+    g.state.draw.push({ instanceId: 999, defId: "fx-blank", suit: "spade", rank: 1 });
+    g.state.players[2]!.alive = false; // c is dead
+    const before = g.state.players[1]!.hand.length;
+    let declined = 0;
+    g._push(
+      new ResponseWindowFrame(
+        {
+          responders: ["c"], // dead: auto-skip, never actually asked
+          accept: (card) => card.defId === "fx-shield",
+          demand: "fx-guard-demand",
+          prompt: "q.respond-shield",
+          onPlayed: () => {},
+          onAllDeclined: () => declined++,
+        },
+        "test",
+      ),
+    );
+    g._pump();
+    expect(declined).toBe(1); // window closed via onAllDeclined: c was auto-skipped
+    expect(g.state.players[1]!.hand.length).toBe(before); // fx-warden never drew: the seam never fired
+  });
+});

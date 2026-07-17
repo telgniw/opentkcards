@@ -86,6 +86,17 @@ export interface EffectContext {
   maxHpOf(player: PlayerId): number;
   inResolution(instanceId: number): boolean;
   playsThisPlayPhase(player: PlayerId, defId: string): number;
+  // Raw role id from state, regardless of public/hidden status (null when
+  // the mode assigns no role, or none yet) — the engine is omniscient, so
+  // this reads straight through; content must use it only for MECHANICS
+  // (e.g. a trigger's when-gate), never to decide what to show a player.
+  // Deliberately absent from RulesQuery (query.ts): a target/playable
+  // filter built on it could leak a hidden role to another player through
+  // which options turn out legal. Safe here because a trigger's `when`
+  // always runs for the skill OWNER, who already knows their own role
+  // regardless of its public/hidden status (e.g. base-set's lord-guard,
+  // gated on the OWNER's own leader-ness — see readers.ts).
+  roleOf(player: PlayerId): string | null;
 }
 
 export interface ResponseWindowOptions {
@@ -100,6 +111,18 @@ export interface ResponseWindowOptions {
   context?: QuestionContext;
   onPlayed: (by: PlayerId, cards: readonly CardInstance[]) => void;
   onAllDeclined: () => void;
+  // Content-meaningful tag for what this window demands (e.g. base-set's
+  // attack sets "dodge"); the engine treats it opaquely — it is carried
+  // untouched into the on-response-demanded seam (see RespondDemandPayload
+  // below) for a delegation skill (e.g. base-set's lord-guard) to key its
+  // `when` on. Omit for a window that is not delegatable.
+  demand?: string;
+  // cards-moved reason for a SATISFIED contribution (the responder's own
+  // play, or an externally-satisfied one — see satisfy below); default
+  // "response". A delegation skill's own sub-poll sets a dedicated reason
+  // (base-set's lord-guard uses "guard-response") so the event log can tell
+  // a volunteered contribution apart from the asked player's own play.
+  reason?: string;
 }
 
 export interface DamagePayload {
@@ -142,9 +165,38 @@ export interface JudgmentPayload {
   // reads, so this is a documented contract, not an enforced one.
 }
 
+// Payload for on-response-demanded — fired by ResponseWindowFrame
+// (respond.ts) right before it is about to ask `to`, once per still-unmet
+// card of the window's demand (never fired for a responder skipped as
+// already-dead; never for an auto-skip path). `demand` is
+// ResponseWindowOptions.demand carried through untouched — opaque to the
+// engine, meaningful only to content (e.g. base-set's attack sets "dodge").
+// `accept` is the SAME predicate the outer window uses, so a delegation
+// skill's own sub-poll (a nested openResponseWindow call) accepts exactly
+// what the outer window would have.
+//
+// `satisfy` is the engine-internal completion hook: call it with an
+// externally-obtained contribution (already moved to discard by the
+// caller — e.g. a nested sub-poll's own onPlayed) to mark the CURRENT ask
+// answered for `to`, exactly as if `to` had played it themselves — see
+// ResponseWindowFrame.satisfyExternally in respond.ts. It is reachable only
+// through this one payload (never a standing EffectContext method), so it
+// stays scoped to whichever skill's effect is handed this specific firing.
+// Meaningful only from within a skill bound to this timing point; calling
+// it after the window already completed, or more than once per firing, is
+// undefined.
+export interface RespondDemandPayload {
+  to: PlayerId;
+  demand?: string;
+  count: number; // cards still needed from `to` as of this firing
+  accept: (card: CardInstance) => boolean;
+  satisfy: (cards: readonly CardInstance[]) => void;
+}
+
 export interface TriggerContext extends EffectContext {
   owner: PlayerId; // owner of the triggering skill
   damage?: DamagePayload;
+  respond?: RespondDemandPayload;
   playedCard?: {
     player: PlayerId;
     card: Readonly<CardInstance>;
@@ -270,6 +322,7 @@ export function makeEffectContext(
     inResolution: (instanceId) =>
       g.state.resolution.some((c) => c.instanceId === instanceId),
     playsThisPlayPhase: readers.playsThisPlayPhase,
+    roleOf: readers.roleOf,
   };
 }
 

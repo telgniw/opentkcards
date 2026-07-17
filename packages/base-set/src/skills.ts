@@ -1,5 +1,5 @@
 import type { PlayerId, SkillDef, TriggerContext } from "@opencards/engine";
-import { CARD, SKILL, TRICK_IDS } from "./ids.js";
+import { CARD, ROLE, SKILL, TRICK_IDS } from "./ids.js";
 import { fromAnchor } from "./order.js";
 
 export const skills: SkillDef[] = [
@@ -449,19 +449,19 @@ export const skills: SkillDef[] = [
     // during his OWN draw phase, he may draw one extra card. (A later rework
     // makes this forced; this milestone implements the classic optional.)
     //
-    // Mechanism choice (ii of the two offered by the task): the PhaseFrame
-    // payload (turn.ts) carries only `{ id, player, skipped }` — no
-    // draw-count field to modify — so there is no payload hook to bind (i).
-    // Instead the effect just draws directly: `ctx.draw(ctx.owner, 1)`.
-    // Ordering consequence: on-phase-start fires BEFORE the phase body (see
-    // turn.ts's PhaseFrame.proceed, "announce" stage fires the trigger, then
-    // "body" stage runs `this.body()`), so an accepted offer draws the bonus
-    // card FIRST, then the body's normal `ctx.draw(p, 2)` (mode.ts) follows.
-    // Net count is the same either way (order-indifferent for the classic
-    // rule); this is simply the order the engine's phase machinery produces
-    // for the simplest correct implementation.
+    // Mechanism choice: the PhaseFrame payload (turn.ts) carries only
+    // `{ id, player, skipped }` — no draw-count field to modify — so there
+    // is no payload hook to bind. Instead the effect just draws directly:
+    // `ctx.draw(ctx.owner, 1)`. Ordering consequence: on-phase-start fires
+    // BEFORE the phase body (see turn.ts's PhaseFrame.proceed, "announce"
+    // stage fires the trigger, then "body" stage runs `this.body()`), so an
+    // accepted offer draws the bonus card FIRST, then the body's normal
+    // `ctx.draw(p, 2)` (mode.ts) follows. Net count is the same either way
+    // (order-indifferent for the classic rule); this is simply the order
+    // the engine's phase machinery produces for the simplest correct
+    // implementation.
     //
-    // Skip-interaction note (mirrors draw-raid below): this effect is not
+    // Skip-interaction note (mirrors draw-raid above): this effect is not
     // conditioned on `ctx.phase!.skipped` at all, so a hypothetical
     // character combining this with draw-raid would still draw the bonus
     // even if the raid's skip suppressed the normal 2-draw body — see the
@@ -474,6 +474,74 @@ export const skills: SkillDef[] = [
         forced: false,
         when: (ctx) => ctx.phase?.id === "draw" && ctx.phase.player === ctx.owner,
         effect: (ctx) => ctx.draw(ctx.owner, 1),
+      },
+    ],
+  },
+  {
+    // Verified classic mechanic (usurper, LORD skill, optional): when the
+    // usurper needs to play/use a dodge, he may call his guards — other
+    // NORTH-faction characters may play a dodge treated as played by HIM.
+    // Lord gating: the skill functions only while the usurper's player
+    // holds the LEADER role (public information — mode.ts reveals the
+    // leader's role at setup; ctx.roleOf is safe to read for a when-gate
+    // regardless because `when` always runs for the OWNER, who already
+    // knows their own role — see ctx.ts's EffectContext.roleOf).
+    //
+    // Bound to the engine's on-response-demanded seam (respond.ts/ctx.ts):
+    // fires just before a ResponseWindowFrame is about to ask ITS OWNER,
+    // carrying an opaque `demand` tag the demanding content sets (basics.ts's
+    // attack sets "dodge" — this skill only ever applies to that one).
+    // ctx.respond.to === ctx.owner mirrors every other single-player skill
+    // in this file's owner restriction.
+    //
+    // Guard pool: north-faction others, clockwise from the lord (fromAnchor,
+    // dropAnchor) — the classic calling order. The sub-poll mirrors the
+    // outer window exactly: same accept predicate (ctx.respond.accept, so
+    // it takes exactly what the outer window would have) and count 1 — a
+    // count>1 outer demand (the warlord's double-dodge) re-fires this seam
+    // once per still-needed card, so each demanded card is independently
+    // delegatable. A volunteer's card leaves THEIR hand under a dedicated
+    // "guard-response" reason (rather than the default "response"), so the
+    // event log can tell a delegated contribution apart from the lord's own
+    // play — see ctx.ts's ResponseWindowOptions.reason. On an accepted
+    // contribution, ctx.respond.satisfy reports it to the outer window AS
+    // THE LORD's own play (the attack's dodge handler keys onPlayed off WHO
+    // WAS ASKED, never who paid). On all-decline — or if the lord never
+    // takes this offer — the effect does nothing further: the outer
+    // window's own ask loop falls through to asking the lord directly,
+    // exactly as if this skill did not exist (no double-ask, no lost pass).
+    //
+    // Recursive case: a guard who is themselves under a lord's guard is not
+    // possible today — exactly one leader exists, so a guard candidate can
+    // never also satisfy this skill's own `when` for THEIR OWN demand seam;
+    // the inner sub-poll also never sets `demand` at all, a second,
+    // independent guard against recursion should that ever change.
+    id: SKILL.lordGuard,
+    triggers: [
+      {
+        at: "on-response-demanded",
+        forced: false,
+        when: (ctx) =>
+          ctx.respond?.demand === "dodge" &&
+          ctx.respond.to === ctx.owner &&
+          ctx.roleOf(ctx.owner) === ROLE.leader &&
+          fromAnchor(ctx.alivePlayers(), ctx.owner, true).some(
+            (p) => ctx.factionOf(p) === "north",
+          ),
+        effect: (ctx) => {
+          const guards = fromAnchor(ctx.alivePlayers(), ctx.owner, true).filter(
+            (p) => ctx.factionOf(p) === "north",
+          );
+          ctx.openResponseWindow({
+            responders: guards,
+            accept: ctx.respond!.accept,
+            count: 1,
+            reason: "guard-response",
+            prompt: "q.guard-dodge",
+            onPlayed: (_by, cards) => ctx.respond!.satisfy(cards),
+            onAllDeclined: () => {},
+          });
+        },
       },
     ],
   },

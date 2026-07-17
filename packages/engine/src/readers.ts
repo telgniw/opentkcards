@@ -12,6 +12,13 @@ export interface StateReaders {
   factionOf(player: PlayerId): string; // public character data, unlike role
   usesThisPlayPhase(player: PlayerId, defId: string): number;
   playsThisPlayPhase(player: PlayerId, defId: string): number;
+  // Raw role id, regardless of public/hidden status; null when the mode
+  // assigns no role (or none yet). NOT composed into RulesQuery (query.ts)
+  // — see ctx.ts's EffectContext.roleOf doc for why (a target/playable
+  // filter keyed on a hidden role could leak it to another player).
+  // EffectContext DOES compose it: content wires it in one at a time there
+  // (see makeEffectContext), never via a blanket spread of this object.
+  roleOf(player: PlayerId): string | null;
 }
 
 export function stateReaders(g: Game): StateReaders {
@@ -30,5 +37,6 @@ export function stateReaders(g: Game): StateReaders {
     factionOf: (id) => player(g.state, id).character.faction,
     usesThisPlayPhase: (id, defId) => counter(id, defId, "playPhaseUses"),
     playsThisPlayPhase: (id, defId) => counter(id, defId, "playPhasePlays"),
+    roleOf: (id) => player(g.state, id).role?.id ?? null,
   };
 }

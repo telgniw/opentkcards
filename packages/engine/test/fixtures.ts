@@ -333,6 +333,59 @@ export const fixtures: ContentModule = {
       ],
     },
     {
+      // optional: T8 contract lock-in for on-response-demanded / response
+      // delegation. Owned by the ASKED responder; when a window demands a
+      // fixture-tagged response ("fx-guard-demand") from this owner, they
+      // may hand off to any OTHER alive player (a fixture has no
+      // faction/role scoping — base-set's lord-guard narrows the guard pool
+      // further). The sub-poll mirrors the shape lord-guard uses: accept
+      // ctx.respond's own predicate, so it takes exactly what the outer
+      // window would have; onPlayed calls ctx.respond.satisfy so the
+      // delegated card counts as if the asked player had played it
+      // themselves; onAllDeclined is a no-op — falling through re-asks the
+      // owner normally (ResponseWindowFrame's own loop does that once the
+      // demand firing concludes with nothing satisfied; no callback needed
+      // here).
+      id: "fx-guard",
+      triggers: [
+        {
+          at: "on-response-demanded",
+          forced: false,
+          when: (ctx) =>
+            ctx.respond?.demand === "fx-guard-demand" &&
+            ctx.respond.to === ctx.owner &&
+            ctx.alivePlayers().some((p) => p !== ctx.owner),
+          effect: (ctx) => {
+            const candidates = ctx.alivePlayers().filter((p) => p !== ctx.owner);
+            ctx.openResponseWindow({
+              responders: candidates,
+              accept: ctx.respond!.accept,
+              count: 1,
+              prompt: "q.fx-guard-dodge",
+              onPlayed: (_by, cards) => ctx.respond!.satisfy(cards),
+              onAllDeclined: () => {},
+            });
+          },
+        },
+      ],
+    },
+    {
+      // forced: fires on EVERY on-response-demanded seam, regardless of who
+      // is being asked or what the demand tag is — a pure witness proving
+      // the seam did or did not fire. T8 fixture rider: pins that a
+      // dead/auto-skipped responder never reaches this seam at all (the
+      // owner draws iff the seam actually fired for SOME ask in the window).
+      id: "fx-demand-witness",
+      triggers: [
+        {
+          at: "on-response-demanded",
+          forced: true,
+          when: (ctx) => ctx.respond !== undefined,
+          effect: (ctx) => ctx.draw(ctx.owner, 1),
+        },
+      ],
+    },
+    {
       // forced: like fx-augur, but the verdict draw count depends on the
       // CURRENT judgment card's suit AS READ THROUGH ctx.effectiveSuit(owner,
       // card) rather than card.suit directly — 2 if that reads heart, 1
@@ -382,6 +435,10 @@ export const fixtures: ContentModule = {
     },
     { id: "fx-claimer", maxHp: 4, skills: ["fx-judge-claim"], faction: "fx-north" },
     { id: "fx-witness", maxHp: 4, skills: ["fx-eyewitness"], faction: "fx-west" },
+    // T8: response delegation fixtures — fx-guarded is the delegating
+    // owner, fx-warden is the pure on-response-demanded witness
+    { id: "fx-guarded", maxHp: 4, skills: ["fx-guard"], faction: "fx-north" },
+    { id: "fx-warden", maxHp: 4, skills: ["fx-demand-witness"], faction: "fx-west" },
   ],
   modes: [
     {
