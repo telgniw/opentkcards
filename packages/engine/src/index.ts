@@ -18,6 +18,7 @@ export type {
   DamagePayload,
   DeathContext,
   EffectContext,
+  JudgmentPayload,
   PhaseContext,
   ResponseWindowOptions,
   TriggerContext,

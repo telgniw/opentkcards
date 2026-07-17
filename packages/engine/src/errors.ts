@@ -19,7 +19,8 @@ export type ContentPhase =
   | "mode-on-death"
   | "response-accept"
   | "response-callback"
-  | "choose-callback";
+  | "choose-callback"
+  | "judgment-verdict";
 
 export class ContentError extends Error {
   constructor(
