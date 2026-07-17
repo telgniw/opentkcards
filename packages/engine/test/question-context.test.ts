@@ -271,4 +271,20 @@ describe("skill-offer context", () => {
       via: "p1",
     });
   });
+
+  // Rider (T4 review entry criterion): both replace-judgment and
+  // claim-judgment are optional, so their skill-offer must name which card
+  // is under judgment and whose judgment it is, exactly like the
+  // damage/playedCard cases above.
+  it("derives from a judgment payload", () => {
+    const g = bareGame(["a", "b"], ["fx-swapper", "fx-vanilla"]); // fx-swapper: optional on-judgment-revealed skill
+    g.state.players[0]!.hand.push(inst(1, "fx-blank")); // fx-judge-swap's `when` needs a hand card
+    const revealed = inst(90, "fx-blank");
+    g.state.resolution.push(revealed);
+    fireTriggers(g, "on-judgment-revealed", { judgment: { player: "a", card: 90 } });
+    g._pump();
+    const q = g.pending!;
+    expect(q.kind).toBe("skill-offer");
+    expect(q.context).toEqual({ card: revealed, source: "a" });
+  });
 });

@@ -254,6 +254,66 @@ export const fixtures: ContentModule = {
       modifiers: { suitOverride: { from: "spade", to: "heart" } },
     },
     {
+      // optional: T4/T5 contract lock-in for a MODIFY skill (mirrors
+      // base-set's later replace-judgment) — swaps the revealed judgment
+      // card for the owner's own first hand card. The old card leaves for
+      // discard; the swapped-in card becomes the new judgment.card, which
+      // JudgmentFrame re-resolves from state.resolution on every read (see
+      // JudgmentPayload in ctx.ts), so the frame's verdict step picks up the
+      // swap with no further wiring here.
+      id: "fx-judge-swap",
+      triggers: [
+        {
+          at: "on-judgment-revealed",
+          forced: false,
+          when: (ctx) => ctx.judgment !== undefined && ctx.handOf(ctx.owner).length > 0,
+          effect: (ctx) => {
+            const judgment = ctx.judgment!;
+            const replacement = ctx.handOf(ctx.owner)[0]!;
+            ctx.moveCards(
+              [judgment.card],
+              { zone: "resolution" },
+              { zone: "discard" },
+              "fx-judgment-replaced",
+            );
+            ctx.moveCards(
+              [replacement.instanceId],
+              { zone: "hand", owner: ctx.owner },
+              { zone: "resolution" },
+              "fx-judgment-replacement",
+            );
+            judgment.card = replacement.instanceId;
+          },
+        },
+      ],
+    },
+    {
+      // optional: T4 contract lock-in for a CLAIM skill (mirrors base-set's
+      // later claim-judgment) — moves the FINAL judgment card (post
+      // on-judgment-revealed) into the owner's hand when it is their OWN
+      // judgment. JudgmentFrame's closing discard stage re-resolves the
+      // card from state.resolution and finds nothing there, so it silently
+      // skips the discard move (see judgment.ts's "discard" stage).
+      id: "fx-judge-claim",
+      triggers: [
+        {
+          at: "after-judgment",
+          forced: false,
+          when: (ctx) =>
+            ctx.judgment !== undefined &&
+            ctx.judgment.player === ctx.owner &&
+            ctx.inResolution(ctx.judgment.card),
+          effect: (ctx) =>
+            ctx.moveCards(
+              [ctx.judgment!.card],
+              { zone: "resolution" },
+              { zone: "hand", owner: ctx.owner },
+              "fx-judgment-claimed",
+            ),
+        },
+      ],
+    },
+    {
       // forced: like fx-augur, but the verdict draw count depends on the
       // CURRENT judgment card's suit AS READ THROUGH ctx.effectiveSuit(owner,
       // card) rather than card.suit directly — 2 if that reads heart, 1
@@ -291,6 +351,17 @@ export const fixtures: ContentModule = {
       skills: ["fx-suit-swap", "fx-suit-judge"],
       faction: "fx-east",
     },
+    {
+      // T4/T5 rider coverage: carries the T5 suit-override alongside the
+      // modify skill, so the same character proves both the modify-skill
+      // contract and that a REPLACED judgment card still reads through the
+      // judging player's suit-override modifier.
+      id: "fx-swapper",
+      maxHp: 4,
+      skills: ["fx-suit-swap", "fx-judge-swap"],
+      faction: "fx-east",
+    },
+    { id: "fx-claimer", maxHp: 4, skills: ["fx-judge-claim"], faction: "fx-north" },
   ],
   modes: [
     {

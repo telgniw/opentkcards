@@ -23,10 +23,13 @@ export interface StatModifiers {
   distanceToOthers?: number;
   // absolute attack range contribution; effective range = max(1, contributions)
   attackRange?: number;
-  // suit as read wherever content checks a card's suit for this owner (hand
-  // cards, and judgment cards when the owner is the JUDGING player — see
-  // JudgmentPayload in ctx.ts): a card whose suit equals `from` reads as `to`
-  // instead. See suit.ts's effectiveSuit for the collection/apply logic.
+  // suit as read wherever content checks a card's suit for this owner: hand
+  // cards; judgment cards when the owner is the JUDGING player (see
+  // JudgmentPayload in ctx.ts); and PLAYED cards when the owner is the
+  // player who PLAYED them (e.g. base-set's black-guard armor reads the
+  // attacker's overrides, not the wearer's) — a card whose suit equals
+  // `from` reads as `to` instead. See suit.ts's effectiveSuit for the
+  // collection/apply logic.
   suitOverride?: { from: Suit; to: Suit };
 }
 
