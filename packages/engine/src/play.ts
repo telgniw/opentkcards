@@ -40,11 +40,19 @@ export class PlayLoopFrame extends Frame {
 }
 
 export class CardPlayFrame extends Frame {
-  private stage: "start" | "resolve" | "finish" = "start";
+  private stage: "start" | "targeted" | "resolve" | "finish" = "start";
   // captured once at start: CardInstance identity survives zone moves, so
   // trigger payloads stay valid wherever resolve/triggers relocate the card
   private inst: CardInstance | null = null;
   private cancelled = false;
+  // Players locked out of responding to THIS play — set by ctx.lockResponse
+  // (ctx.ts) while this frame is on the stack, read back by ctx.
+  // isResponseLocked. Base-set's judgment-no-dodge (horseman, T7) is the
+  // first writer: a red verdict on his own on-card-targeted judgment locks
+  // the attack's target here, and basics.ts's attack resolve skips opening
+  // its dodge window entirely for a locked target (no window at all, so
+  // e.g. the warlord's double-response demand is moot).
+  readonly responseLocked = new Set<PlayerId>();
   constructor(
     private player_: PlayerId,
     private card: number,
@@ -54,7 +62,7 @@ export class CardPlayFrame extends Frame {
   }
   proceed(g: Game): void {
     if (this.stage === "start") {
-      this.stage = "resolve";
+      this.stage = "targeted";
       const inst = player(g.state, this.player_).hand.find(
         (c) => c.instanceId === this.card,
       );
@@ -76,6 +84,17 @@ export class CardPlayFrame extends Frame {
       });
       fireTriggers(g, "before-card-played", {
         playedCard: { player: this.player_, card: inst, targets: this.targets },
+      });
+      return;
+    }
+    if (this.stage === "targeted") {
+      this.stage = "resolve";
+      // Fires unconditionally, even for a card a before-card-played trigger
+      // already cancelled (mirrors after-card-played's unconditional fire,
+      // which reports `cancelled` instead of skipping) — content that cares
+      // checks ctx.inResolution itself (judgment-no-dodge does).
+      fireTriggers(g, "on-card-targeted", {
+        playedCard: { player: this.player_, card: this.inst!, targets: this.targets },
       });
       return;
     }

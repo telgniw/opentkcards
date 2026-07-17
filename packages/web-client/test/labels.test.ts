@@ -30,6 +30,7 @@ describe("t", () => {
       "q.rescue-dying", "q.respond-dodge", "q.respond-negate",
       "q.respond-attack", "q.activate-again", "q.give-card",
       "q.pick-heart", "q.pick-transfer-target", "q.pick-zone",
+      "q.pick-replace-judgment",
       "opt.yes", "opt.no", "opt.pass", "zone.hand",
     ];
     for (const k of wire) expect(EN[k], k).toBeDefined();
@@ -38,6 +39,11 @@ describe("t", () => {
     expect(EN["skill.damage-redirect.offer"]).toBeDefined();
     expect(EN["char.warlord"]).toBeDefined();
     expect(EN["role.traitor"]).toBeDefined();
+    // T7 riders: replace-judgment/claim-judgment (T6) had no labels until
+    // now, plus judgment-no-dodge (T7) itself
+    expect(EN["skill.replace-judgment.offer"]).toBeDefined();
+    expect(EN["skill.claim-judgment.offer"]).toBeDefined();
+    expect(EN["skill.judgment-no-dodge.offer"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {

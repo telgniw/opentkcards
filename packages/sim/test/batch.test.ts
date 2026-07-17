@@ -51,8 +51,12 @@ describe("batch", () => {
     // now treats spade hand cards as heart fuel too, changing bot behavior
     // and downstream seeded outcomes for this fixed seed. Interim policy —
     // Task 15 reconciles content-driven golden drift.
-    expect(report.stats.winsByRole).toEqual({ leader: 1, rebel: 9 });
-    expect(report.stats.avgTurns).toBeCloseTo(40.2, 10);
+    // Updated again for Task 7 (judgment-no-dodge): the horseman now judges
+    // his own attacks and can lock a target's dodge, changing bot behavior
+    // (and downstream seeded outcomes) for this fixed seed. Interim policy
+    // still applies.
+    expect(report.stats.winsByRole).toEqual({ leader: 2, rebel: 8 });
+    expect(report.stats.avgTurns).toBeCloseTo(38.8, 10);
     // same seed, same report: the whole report object is deterministic
     expect(await runBatch(opts)).toEqual(report);
   });

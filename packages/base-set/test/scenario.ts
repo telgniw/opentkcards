@@ -1,6 +1,7 @@
 import {
   Game,
   type CardDef,
+  type CharacterDef,
   type ContentModule,
   type GameEvent,
   type PlayerId,
@@ -41,6 +42,9 @@ export class Scenario {
       seed?: number;
       phases?: "play-only" | "full";
       extraCards?: CardDef[];
+      // test-only character defs (e.g. one combining two skills that no
+      // single base-set character carries together, to pin an interaction)
+      extraCharacters?: CharacterDef[];
       // "hidden-roles" delegates the scenario mode's onDeath to the real
       // hiddenRolesOnDeath, so rigged states exercise the actual base-set
       // reward/penalty/verdict logic instead of last-man-standing. Every
@@ -57,8 +61,12 @@ export class Scenario {
       // test-only card defs injected for this scenario only; their copies
       // join the shuffled draw pile alongside base-set's cards
       cards: opts?.extraCards ?? [],
-      // the skill-less default character every unspecified seat uses
-      characters: [{ id: "sc-blank", maxHp: 4, skills: [], faction: "sc-faction" }],
+      // the skill-less default character every unspecified seat uses, plus
+      // any test-only characters this scenario needs
+      characters: [
+        { id: "sc-blank", maxHp: 4, skills: [], faction: "sc-faction" },
+        ...(opts?.extraCharacters ?? []),
+      ],
       modes: [
         {
           id: "sc-mode",

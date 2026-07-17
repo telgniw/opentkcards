@@ -19,6 +19,14 @@ export const basics: CardDef[] = [
       queryHasSkill(q, p, SKILL.unlimitedAttack),
     resolve: (ctx, targets, card) => {
       const target = targets[0]!;
+      // T7 (judgment-no-dodge, horseman): a red verdict on this very attack
+      // locked the target out of dodging entirely — no window opens at all,
+      // so e.g. the warlord's double-response demand is moot (there is no
+      // demand to double); the attack lands as if no dodge had been played.
+      if (ctx.isResponseLocked(target)) {
+        ctx.dealDamage(target, 1, { card });
+        return;
+      }
       ctx.openResponseWindow({
         responders: [target],
         accept: (c) => c.defId === CARD.dodge,

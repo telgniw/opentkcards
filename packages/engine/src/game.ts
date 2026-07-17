@@ -135,6 +135,19 @@ export class Game {
     return this.stack[this.stack.length - 1];
   }
 
+  // Top-down search for the nearest frame matching pred; ctx ops that must
+  // reach into a specific ancestor frame (not just the frame on top) use
+  // this rather than threading frame references through TriggerData — e.g.
+  // ctx.lockResponse (ctx.ts) finds the CardPlayFrame for the play currently
+  // mid-resolution, however deep a trigger chain has nested above it.
+  _findFrame<T extends Frame>(pred: (f: Frame) => f is T): T | undefined {
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      const f = this.stack[i]!;
+      if (pred(f)) return f;
+    }
+    return undefined;
+  }
+
   _nextQuestionId(): string {
     return `q${++this.questionCounter}`;
   }
