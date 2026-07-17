@@ -71,6 +71,11 @@ export interface CharacterDef {
   id: string;
   maxHp: number;
   skills: string[];
+  // PUBLIC character data (unlike roles, which are the game's hidden
+  // information); opaque to the engine beyond non-emptiness — the four
+  // canonical values (north/west/east/neutral) are a base-set convention,
+  // not an engine-level vocabulary.
+  faction: string;
 }
 
 export interface PhaseDef {
@@ -144,6 +149,7 @@ export class Registry {
         throw new Error(`non-equipment card ${c.id} grants a skill`);
     }
     for (const c of this.characters.values()) {
+      if (!c.faction) throw new Error(`character ${c.id} needs a non-empty faction`);
       if (new Set(c.skills).size !== c.skills.length)
         throw new Error(`character ${c.id} lists a skill twice`);
       for (const s of c.skills)

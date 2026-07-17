@@ -18,8 +18,8 @@ function card(id: number): CardInstance {
 function twoPlayerState(): GameState {
   return initialState({
     players: [
-      { id: "p1", character: { id: "fx-vanilla", maxHp: 4 } },
-      { id: "p2", character: { id: "fx-vanilla", maxHp: 4 } },
+      { id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
+      { id: "p2", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
     ],
     draw: [card(1), card(2), card(3)],
     rng: seedRng(1),
@@ -100,8 +100,8 @@ describe("play-phase counters", () => {
   it("counts active player's uses and response plays during the play phase, resets on turn-started", () => {
     const s = initialState({
       players: [
-        { id: "a", character: { id: "fx-vanilla", maxHp: 4 } },
-        { id: "b", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "a", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
+        { id: "b", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
       ],
       draw: [],
       rng: seedRng(1),
@@ -128,8 +128,8 @@ describe("play-phase counters", () => {
   function abPlayPhase(): GameState {
     const s = initialState({
       players: [
-        { id: "a", character: { id: "fx-vanilla", maxHp: 4 } },
-        { id: "b", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "a", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
+        { id: "b", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
       ],
       draw: [],
       rng: seedRng(1),

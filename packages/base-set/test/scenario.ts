@@ -58,7 +58,7 @@ export class Scenario {
       // join the shuffled draw pile alongside base-set's cards
       cards: opts?.extraCards ?? [],
       // the skill-less default character every unspecified seat uses
-      characters: [{ id: "sc-blank", maxHp: 4, skills: [] }],
+      characters: [{ id: "sc-blank", maxHp: 4, skills: [], faction: "sc-faction" }],
       modes: [
         {
           id: "sc-mode",

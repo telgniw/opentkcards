@@ -166,8 +166,8 @@ const qcModule: ContentModule = {
     },
   ],
   characters: [
-    { id: "qc-vanilla", maxHp: 4, skills: [] },
-    { id: "qc-fencer", maxHp: 4, skills: ["qc-parry"] },
+    { id: "qc-vanilla", maxHp: 4, skills: [], faction: "qc-faction" },
+    { id: "qc-fencer", maxHp: 4, skills: ["qc-parry"], faction: "qc-faction" },
   ],
   modes: [
     {
@@ -186,7 +186,10 @@ const qcModule: ContentModule = {
 function qcGame(chars: string[]): Game {
   const registry = buildRegistry([qcModule]);
   const state = initialState({
-    players: chars.map((ch, i) => ({ id: `p${i + 1}`, character: { id: ch, maxHp: 4 } })),
+    players: chars.map((ch, i) => ({
+      id: `p${i + 1}`,
+      character: { id: ch, maxHp: 4, faction: "qc-faction" },
+    })),
     draw: [],
     rng: seedRng(1),
   });

@@ -4,7 +4,7 @@ import type { RngState } from "./rng.js";
 export interface PlayerState {
   id: PlayerId;
   seat: number;
-  character: { id: string; maxHp: number };
+  character: { id: string; maxHp: number; faction: string };
   hp: number;
   maxHp: number;
   alive: boolean;
@@ -39,7 +39,7 @@ export interface GameState {
 }
 
 export interface InitialStateConfig {
-  players: { id: PlayerId; character: { id: string; maxHp: number } }[];
+  players: { id: PlayerId; character: { id: string; maxHp: number; faction: string } }[];
   draw: CardInstance[];
   rng: RngState;
 }

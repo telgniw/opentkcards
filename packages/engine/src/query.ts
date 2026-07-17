@@ -10,6 +10,7 @@ export interface RulesQuery {
   hpOf(player: PlayerId): number;
   maxHpOf(player: PlayerId): number;
   characterOf(player: PlayerId): string; // character def id
+  factionOf(player: PlayerId): string; // public character data, unlike role
   distance(from: PlayerId, to: PlayerId): number;
   attackRange(player: PlayerId): number;
   usesThisPlayPhase(player: PlayerId, defId: string): number;

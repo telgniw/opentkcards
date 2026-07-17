@@ -14,7 +14,7 @@ export function mkView(over: Partial<PlayerView> = {}): PlayerView {
       {
         player: "seat-0",
         seat: 0,
-        character: { id: "warlord", maxHp: 4 },
+        character: { id: "warlord", maxHp: 4, faction: "neutral" },
         hp: 4,
         maxHp: 4,
         alive: true,
@@ -26,7 +26,7 @@ export function mkView(over: Partial<PlayerView> = {}): PlayerView {
       {
         player: "seat-2",
         seat: 2,
-        character: { id: "deflector", maxHp: 3 },
+        character: { id: "deflector", maxHp: 3, faction: "east" },
         hp: 2,
         maxHp: 3,
         alive: true,

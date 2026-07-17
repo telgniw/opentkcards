@@ -77,8 +77,8 @@ describe("content error wrapping", () => {
     const registry = buildRegistry([fixtures, doomMode]);
     const state = initialState({
       players: [
-        { id: "p1", character: { id: "fx-vanilla", maxHp: 4 } },
-        { id: "p2", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
+        { id: "p2", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
       ],
       draw: [],
       rng: seedRng(1),
@@ -167,8 +167,8 @@ describe("content error wrapping", () => {
     const registry = buildRegistry([fixtures, module]);
     const state = initialState({
       players: [
-        { id: "p1", character: { id: "fx-vanilla", maxHp: 4 } },
-        { id: "p2", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
+        { id: "p2", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
       ],
       draw: [card],
       rng: seedRng(1),

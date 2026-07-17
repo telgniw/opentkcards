@@ -137,9 +137,9 @@ const phaseSkipContent: ContentModule = {
     },
   ],
   characters: [
-    { id: "loc-idler", maxHp: 1, skills: ["loc-lazy"] },
-    { id: "loc-hesitant", maxHp: 1, skills: ["loc-lazy-opt"] },
-    { id: "loc-vanilla", maxHp: 4, skills: [] },
+    { id: "loc-idler", maxHp: 1, skills: ["loc-lazy"], faction: "loc-faction" },
+    { id: "loc-hesitant", maxHp: 1, skills: ["loc-lazy-opt"], faction: "loc-faction" },
+    { id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" },
   ],
   modes: [
     {

@@ -2,17 +2,25 @@ import type { CharacterDef, EffectContext, PlayerId, RulesQuery } from "@opencar
 import { CHARACTER, SKILL } from "./ids.js";
 
 // Roster complete: 10 characters (base-set milestone Task 17).
+// Factions are PUBLIC character data (unlike roles, which stay hidden);
+// the pin in test/characters.test.ts extends this table as new characters
+// land.
 export const characters: CharacterDef[] = [
-  { id: CHARACTER.usurper, maxHp: 4, skills: [SKILL.claimDamageCard] },
-  { id: CHARACTER.schemer, maxHp: 3, skills: [SKILL.claimSourceCard] },
-  { id: CHARACTER.prodigy, maxHp: 3, skills: [SKILL.drawTwoDistribute] },
-  { id: CHARACTER.deflector, maxHp: 3, skills: [SKILL.damageRedirect] },
-  { id: CHARACTER.berserker, maxHp: 4, skills: [SKILL.unlimitedAttack] },
-  { id: CHARACTER.reaver, maxHp: 4, skills: [SKILL.healOnDamageDealt] },
-  { id: CHARACTER.artificer, maxHp: 3, skills: [SKILL.drawOnTrick, SKILL.unlimitedTrickRange] },
-  { id: CHARACTER.warlord, maxHp: 4, skills: [SKILL.doubleResponse] },
-  { id: CHARACTER.abstainer, maxHp: 4, skills: [SKILL.skipDiscard] },
-  { id: CHARACTER.horseman, maxHp: 4, skills: [SKILL.distanceMinusOne] },
+  { id: CHARACTER.usurper, maxHp: 4, skills: [SKILL.claimDamageCard], faction: "north" },
+  { id: CHARACTER.schemer, maxHp: 3, skills: [SKILL.claimSourceCard], faction: "north" },
+  { id: CHARACTER.prodigy, maxHp: 3, skills: [SKILL.drawTwoDistribute], faction: "north" },
+  { id: CHARACTER.deflector, maxHp: 3, skills: [SKILL.damageRedirect], faction: "east" },
+  { id: CHARACTER.berserker, maxHp: 4, skills: [SKILL.unlimitedAttack], faction: "west" },
+  { id: CHARACTER.reaver, maxHp: 4, skills: [SKILL.healOnDamageDealt], faction: "west" },
+  {
+    id: CHARACTER.artificer,
+    maxHp: 3,
+    skills: [SKILL.drawOnTrick, SKILL.unlimitedTrickRange],
+    faction: "west",
+  },
+  { id: CHARACTER.warlord, maxHp: 4, skills: [SKILL.doubleResponse], faction: "neutral" },
+  { id: CHARACTER.abstainer, maxHp: 4, skills: [SKILL.skipDiscard], faction: "east" },
+  { id: CHARACTER.horseman, maxHp: 4, skills: [SKILL.distanceMinusOne], faction: "west" },
 ];
 
 export function characterHasSkill(characterId: string, skillId: string): boolean {

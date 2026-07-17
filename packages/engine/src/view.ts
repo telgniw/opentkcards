@@ -5,7 +5,7 @@ import type { GameState } from "./state.js";
 export interface SeatView {
   player: PlayerId;
   seat: number; // explicit: agents must not depend on array order
-  character: { id: string; maxHp: number };
+  character: { id: string; maxHp: number; faction: string };
   hp: number;
   maxHp: number;
   alive: boolean;

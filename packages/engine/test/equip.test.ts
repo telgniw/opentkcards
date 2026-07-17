@@ -17,7 +17,7 @@ const local: ContentModule = {
     { id: "loc-grab", type: "basic", copies: [{ suit: "club", rank: 3 }], targets: { count: 1 }, resolve: (ctx, targets) => { const c = ctx.randomHandCard(targets[0]!); if (c) ctx.moveCards([c.instanceId], { zone: "hand", owner: targets[0]! }, { zone: "hand", owner: ctx.self }, "steal"); } },
     { id: "loc-pad", type: "basic", copies: Array.from({ length: 8 }, (_, i) => ({ suit: "diamond" as const, rank: i + 2 })), targets: { count: 0 }, playableWhen: () => false, resolve: () => {} },
   ],
-  characters: [{ id: "loc-vanilla", maxHp: 4, skills: [] }],
+  characters: [{ id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" }],
   modes: [{
     id: "loc-mode", seats: { min: 2, max: 2 }, setup: () => {},
     phases: [{ id: "play", run: (ctx, p) => ctx.playLoop(p) }],

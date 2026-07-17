@@ -224,7 +224,7 @@ describe("RulesQuery gating", () => {
           resolve: () => {},
         },
       ],
-      characters: [{ id: "loc-vanilla", maxHp: 4, skills: [] }],
+      characters: [{ id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" }],
       modes: [
         {
           id: "loc-mode",

@@ -110,7 +110,7 @@ describe("GameScreen", () => {
     const mk = (n: number, characterId: string) => ({
       player: `seat-${n}`,
       seat: n,
-      character: { id: characterId, maxHp: 4 },
+      character: { id: characterId, maxHp: 4, faction: "test-faction" },
       hp: 4,
       maxHp: 4,
       alive: true,

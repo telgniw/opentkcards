@@ -71,6 +71,14 @@ describe("viewFor", () => {
     expect(Object.keys(v.turn!).sort()).toEqual(["active", "phase"]);
   });
 
+  it("carries the character's faction (public data) into every seat", () => {
+    const g = newGame(); // every seat is fx-vanilla
+    const def = fixtures.characters!.find((c) => c.id === "fx-vanilla")!;
+    const v = g.viewFor("p1");
+    expect(v.seats.length).toBeGreaterThan(0);
+    for (const seat of v.seats) expect(seat.character.faction).toBe(def.faction);
+  });
+
   it("deep snapshot: pending options and public zones are copies", () => {
     const g = newGame();
     const v = g.viewFor("p1");

@@ -31,8 +31,8 @@ function gameWithQuestion() {
   const g = Game.forTest(
     initialState({
       players: [
-        { id: "p1", character: { id: "fx-vanilla", maxHp: 4 } },
-        { id: "p2", character: { id: "fx-vanilla", maxHp: 4 } },
+        { id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
+        { id: "p2", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } },
       ],
       draw: [],
       rng: seedRng(1),
@@ -117,7 +117,7 @@ describe("submit validation", () => {
     }
     const g = Game.forTest(
       initialState({
-        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4 } }],
+        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } }],
         draw: [],
         rng: seedRng(1),
       }),
@@ -166,7 +166,7 @@ describe("submit validation", () => {
   it("stack depth cap throws loudly", () => {
     const g = Game.forTest(
       initialState({
-        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4 } }],
+        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } }],
         draw: [],
         rng: seedRng(1),
       }),
@@ -182,7 +182,7 @@ describe("submit validation", () => {
   it("pump iteration cap catches non-progressing frames", () => {
     const g = Game.forTest(
       initialState({
-        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4 } }],
+        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } }],
         draw: [],
         rng: seedRng(1),
       }),
@@ -212,7 +212,7 @@ describe("submit validation", () => {
     }
     const g = Game.forTest(
       initialState({
-        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4 } }],
+        players: [{ id: "p1", character: { id: "fx-vanilla", maxHp: 4, faction: "fx-north" } }],
         draw: [],
         rng: seedRng(1),
       }),

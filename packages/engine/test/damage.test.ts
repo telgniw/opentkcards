@@ -95,8 +95,8 @@ describe("damage cause card", () => {
         }],
       }],
       characters: [
-        { id: "loc-vanilla", maxHp: 4, skills: [] },
-        { id: "loc-watcher", maxHp: 4, skills: ["loc-witness"] },
+        { id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" },
+        { id: "loc-watcher", maxHp: 4, skills: ["loc-witness"], faction: "loc-faction" },
       ],
       modes: [{
         id: "loc-mode", seats: { min: 2, max: 2 }, setup: () => {},
@@ -139,8 +139,8 @@ describe("damage cause card", () => {
         }],
       }],
       characters: [
-        { id: "loc-bare-vanilla", maxHp: 4, skills: [] },
-        { id: "loc-bare-watcher", maxHp: 4, skills: ["loc-watch"] },
+        { id: "loc-bare-vanilla", maxHp: 4, skills: [], faction: "loc-faction" },
+        { id: "loc-bare-watcher", maxHp: 4, skills: ["loc-watch"], faction: "loc-faction" },
       ],
       modes: [{
         id: "loc-bare-mode", seats: { min: 2, max: 2 }, setup: () => {},
@@ -150,8 +150,8 @@ describe("damage cause card", () => {
     const registry = buildRegistry([local]);
     const state = initialState({
       players: [
-        { id: "a", character: { id: "loc-bare-vanilla", maxHp: 4 } },
-        { id: "b", character: { id: "loc-bare-watcher", maxHp: 4 } },
+        { id: "a", character: { id: "loc-bare-vanilla", maxHp: 4, faction: "loc-faction" } },
+        { id: "b", character: { id: "loc-bare-watcher", maxHp: 4, faction: "loc-faction" } },
       ],
       draw: [],
       rng: seedRng(1),
@@ -225,15 +225,16 @@ describe("damage redirect", () => {
       },
     ],
     characters: [
-      { id: "loc-vanilla", maxHp: 4, skills: [] },
-      { id: "loc-mirror", maxHp: 4, skills: ["loc-deflect"] },
-      { id: "loc-canary", maxHp: 4, skills: ["loc-watch"] },
-      { id: "loc-guard", maxHp: 4, skills: ["loc-tough"] },
+      { id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" },
+      { id: "loc-mirror", maxHp: 4, skills: ["loc-deflect"], faction: "loc-faction" },
+      { id: "loc-canary", maxHp: 4, skills: ["loc-watch"], faction: "loc-faction" },
+      { id: "loc-guard", maxHp: 4, skills: ["loc-tough"], faction: "loc-faction" },
       // skills-array order: the reducer fires before the deflect at one seam
       {
         id: "loc-tough-mirror",
         maxHp: 4,
         skills: ["loc-tough", "loc-deflect"],
+        faction: "loc-faction",
       },
     ],
     modes: [
@@ -256,7 +257,7 @@ describe("damage redirect", () => {
     const state = initialState({
       players: Object.entries(characters).map(([id, character]) => ({
         id,
-        character: { id: character, maxHp: 4 },
+        character: { id: character, maxHp: 4, faction: "loc-faction" },
       })),
       draw: [],
       rng: seedRng(1),
@@ -375,7 +376,7 @@ describe("effect-capable mode on-death", () => {
         resolve: () => {},
       },
     ],
-    characters: [{ id: "loc-vanilla", maxHp: 1, skills: [] }],
+    characters: [{ id: "loc-vanilla", maxHp: 1, skills: [], faction: "loc-faction" }],
     modes: [
       {
         id: "loc-bounty",
@@ -400,7 +401,7 @@ describe("effect-capable mode on-death", () => {
     const state = initialState({
       players: ["a", "b", "c"].map((id) => ({
         id,
-        character: { id: "loc-vanilla", maxHp: 1 },
+        character: { id: "loc-vanilla", maxHp: 1, faction: "loc-faction" },
       })),
       draw: Array.from({ length: 6 }, (_, i) => ({
         instanceId: i + 1,
@@ -445,8 +446,8 @@ describe("effect-capable mode on-death", () => {
       id: "loc-drop",
       version: "0.0.0",
       characters: [
-        { id: "loc-hardy", maxHp: 4, skills: [] },
-        { id: "loc-frail", maxHp: 1, skills: [] },
+        { id: "loc-hardy", maxHp: 4, skills: [], faction: "loc-faction" },
+        { id: "loc-frail", maxHp: 1, skills: [], faction: "loc-faction" },
       ],
       modes: [
         {
@@ -466,8 +467,8 @@ describe("effect-capable mode on-death", () => {
     const registry = buildRegistry([local]);
     const state = initialState({
       players: [
-        { id: "a", character: { id: "loc-hardy", maxHp: 4 } },
-        { id: "b", character: { id: "loc-frail", maxHp: 1 } },
+        { id: "a", character: { id: "loc-hardy", maxHp: 4, faction: "loc-faction" } },
+        { id: "b", character: { id: "loc-frail", maxHp: 1, faction: "loc-faction" } },
       ],
       draw: [],
       rng: seedRng(1),
@@ -519,8 +520,8 @@ describe("effect-capable mode on-death", () => {
         },
       ],
       characters: [
-        { id: "loc-frail", maxHp: 1, skills: [] },
-        { id: "loc-avenger", maxHp: 1, skills: ["loc-avenge"] },
+        { id: "loc-frail", maxHp: 1, skills: [], faction: "loc-faction" },
+        { id: "loc-avenger", maxHp: 1, skills: ["loc-avenge"], faction: "loc-faction" },
       ],
       modes: [
         {
@@ -540,9 +541,9 @@ describe("effect-capable mode on-death", () => {
     const registry = buildRegistry([local]);
     const state = initialState({
       players: [
-        { id: "a", character: { id: "loc-frail", maxHp: 1 } },
-        { id: "b", character: { id: "loc-frail", maxHp: 1 } },
-        { id: "c", character: { id: "loc-avenger", maxHp: 1 } },
+        { id: "a", character: { id: "loc-frail", maxHp: 1, faction: "loc-faction" } },
+        { id: "b", character: { id: "loc-frail", maxHp: 1, faction: "loc-faction" } },
+        { id: "c", character: { id: "loc-avenger", maxHp: 1, faction: "loc-faction" } },
       ],
       draw: Array.from({ length: 6 }, (_, i) => ({
         instanceId: i + 1,
