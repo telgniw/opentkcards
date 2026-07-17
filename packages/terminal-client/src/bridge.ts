@@ -52,6 +52,9 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
   let lastView: PlayerView | null = null;
   let autoAnswered = ""; // last auto-submitted single-option question id
   let closed = false;
+  // byte-identical views (e.g. a stale re-broadcast) carry no new
+  // information: skip narration/render/log entirely rather than repeat them
+  let lastViewJson: string | null = null;
 
   const writePending = (v: PlayerView | null) => {
     const q = v?.pending?.question ?? null;
@@ -117,6 +120,9 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
         );
         break;
       case "view": {
+        const json = JSON.stringify(m.view);
+        if (json === lastViewJson) break;
+        lastViewJson = json;
         for (const line of narrator.update(m.view)) log(line);
         for (const line of renderView(m.view).split("\n")) log(line);
         if (m.view.finished) {
@@ -132,7 +138,7 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
           break;
         }
         const about = describeContext(q.context);
-        log(`QUESTION ${q.id} ${q.kind}${about ? ` |${about.replace("  about:", "")}` : ""}`);
+        log(`QUESTION ${q.id} ${q.kind} to ${m.view.pending!.to}${about ? ` |${about.replace("  about:", "")}` : ""}`);
         q.options.forEach((o, i) => log(`  [${i + 1}] ${o.label} (${describeOption(m.view, o.action)})`));
         if (q.options.length === 1) {
           // a single option is no decision (pass-only windows, forced picks):
@@ -140,7 +146,7 @@ export function startBridge(opts: BridgeOptions): BridgeHandle {
           // stops re-broadcast views of the same question answering twice.
           if (q.id !== autoAnswered) {
             autoAnswered = q.id;
-            log(`(auto: only option, submitted ${q.options[0]!.label})`);
+            log(`(auto: only option for ${q.kind}, submitted ${q.options[0]!.label})`);
             send({ t: "answer", questionId: q.id, optionId: q.options[0]!.id });
           }
           currentQ = null;
