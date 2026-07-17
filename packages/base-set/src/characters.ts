@@ -52,6 +52,9 @@ export const characters: CharacterDef[] = [
   { id: CHARACTER.admiral, maxHp: 3, skills: [SKILL.drawPlusOne], faction: "east" },
   { id: CHARACTER.sovereign, maxHp: 4, skills: [SKILL.rescueBoost], faction: "east" },
   { id: CHARACTER.diverter, maxHp: 3, skills: [SKILL.attackDivert], faction: "east" },
+  // LORD-capable: the idler also carries a lord skill in the classic
+  // ruleset, deferred (only attack-toll ships this task — see skills.ts).
+  { id: CHARACTER.idler, maxHp: 3, skills: [SKILL.attackToll], faction: "west" },
 ];
 
 export function characterHasSkill(characterId: string, skillId: string): boolean {

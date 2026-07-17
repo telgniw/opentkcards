@@ -144,4 +144,44 @@ describe("attack-divert (diverter)", () => {
     expect(next.context?.source).toBe("p1"); // still the ORIGINAL attacker
     expect(s.hand("p3")).toEqual(["dodge"]); // untouched: never offered, never paid
   });
+
+  // Rider (T13 review, Task 14): pins the EQUIPMENT-half of the pay pick —
+  // pickOwnCard lets her discard a piece of HER OWN equipment, not just a
+  // hand card. Here her ONLY payable card is a weapon that is ALSO the sole
+  // reason a legal new target exists at all: p3 (adjacent, distance 1) wears
+  // mount-plus-one (defense +1), so reaching him needs her weapon's range-2;
+  // p4 (opposite, base distance 2) needs it too. Paying with that weapon
+  // recomputes her candidates AFTER the payment (skills.ts's divertCandidates
+  // call after pickOwnCard's callback) and finds nobody left in her
+  // now-reverted range-1 reach: the divert fizzles rather than asking a
+  // zero-option target question. No retarget happens; the attack proceeds
+  // against HER, the original target.
+  it("rider: paying with her only reach-extending weapon leaves no target in range — fizzle, the attack proceeds against her", () => {
+    const s = scenario([
+      { hand: ["attack"] },
+      { character: CHARACTER.diverter, hand: [], equipment: ["weapon-range-2"] },
+      { equipment: ["mount-plus-one"] }, // distance 1 from p2, but defended to effective 2
+      {}, // opposite p2 in the 4-seat ring: base distance 2
+    ]);
+    const before = s.hp("p2");
+    s.play("p1", "attack", "p2");
+    expect(s.q().kind).toBe("skill-offer"); // attack-divert still offered: she CAN pay (her weapon)
+    expect(s.q().to).toBe("p2");
+    s.choose("p2", "yes");
+    const payQ = s.q();
+    expect(payQ.kind).toBe("choose");
+    expect(payQ.options).toHaveLength(1); // her only payable card: the weapon
+    s.answer("p2", (o) => o.label === "card.weapon-range-2");
+    expect(s.g.state.discard.some((c) => c.defId === "weapon-range-2")).toBe(true);
+    // fizzle: no further question from attack-divert at all — straight to
+    // HER OWN dodge window, proving no retarget happened
+    const next = s.q();
+    expect(next.kind).toBe("response-window");
+    expect(next.to).toBe("p2");
+    expect(s.events().some((e) => e.t === "play-retargeted")).toBe(false);
+    s.pass("p2"); // no dodge in hand: the attack lands on her
+    expect(s.hp("p2")).toBe(before - 1);
+    const dmg = s.events().filter((e) => e.t === "damage-applied").at(-1)!;
+    expect(dmg).toMatchObject({ source: "p1", target: "p2", amount: 1 });
+  });
 });

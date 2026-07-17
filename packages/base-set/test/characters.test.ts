@@ -28,6 +28,7 @@ describe("character factions (public data)", () => {
       [CHARACTER.admiral]: "east",
       [CHARACTER.sovereign]: "east",
       [CHARACTER.diverter]: "east",
+      [CHARACTER.idler]: "west",
     });
   });
 
@@ -36,5 +37,13 @@ describe("character factions (public data)", () => {
   // table above, so a future faction re-shuffle cannot silently drift it.
   it("east faction has grown to 5 members with the diverter", () => {
     expect(characters.filter((c) => c.faction === "east")).toHaveLength(5);
+  });
+
+  // Task 14 (idler): west grows to 5 — berserker, reaver, artificer,
+  // horseman, idler. Same independent-count-pin rationale as the east pin
+  // above. This is also the LAST character of the C3 roster (16 total; see
+  // basics.test.ts's roster count pin).
+  it("west faction has grown to 5 members with the idler", () => {
+    expect(characters.filter((c) => c.faction === "west")).toHaveLength(5);
   });
 });

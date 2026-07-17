@@ -1,5 +1,5 @@
 import type { PlayerId, QuestionContext, SkillDef, TriggerContext } from "@opencards/engine";
-import { CARD, ROLE, SKILL, TRICK_IDS } from "./ids.js";
+import { BASIC_IDS, CARD, ROLE, SKILL, TRICK_IDS } from "./ids.js";
 import { fromAnchor } from "./order.js";
 
 export const skills: SkillDef[] = [
@@ -640,6 +640,123 @@ export const skills: SkillDef[] = [
               context,
             );
           });
+        },
+      },
+    ],
+  },
+  {
+    // Verified classic mechanic (idler, FORCED): when the idler becomes the
+    // target of an attack, the ATTACKER chooses — discard one BASIC hand
+    // card (kind === "basic": attack/dodge/heal; see ids.ts's BASIC_IDS), or
+    // the attack has no effect on the idler at all. FORCED means this skill
+    // itself is never offered as a yes/no skill-offer (see triggers.ts:
+    // forced fires its effect immediately) — but the effect always confronts
+    // the ATTACKER with the pay-or-void pick below, never the idler.
+    //
+    // `when` mirrors judgment-no-dodge/attack-divert's own on-card-targeted
+    // gates: single target === this owner, played by someone else, and the
+    // play still mid-resolution (ctx.inResolution — the T7 voided-play
+    // guard: an earlier before-card-played trigger, e.g. black-guard armor,
+    // may already have cancelled this very attack, in which case there is
+    // nothing left to toll).
+    //
+    // Auto-void with no basic hand cards: rather than a hollow single-option
+    // "void" question, the effect cancels outright — mirrors attack-divert's
+    // own payable-cards guard (never asking a zero-option pick), just
+    // expressed as a direct cancel instead of skipping the offer entirely
+    // (this skill has no separate offer to skip: FORCED skips straight to
+    // the effect, so "no offer" and "auto-cancel" are the same code path
+    // here).
+    //
+    // Void mechanism: same armor-void idiom as equipment.ts's blackGuardSkill
+    // (moveCards the attack card out of resolution into discard) but fired
+    // from on-card-targeted instead of before-card-played — later in the
+    // same play's lifecycle, but CardPlayFrame's "resolve" stage (play.ts)
+    // re-checks resolution membership fresh regardless of WHEN the card
+    // left, so the same cancel mechanism works unchanged from either seam.
+    // Per-target semantics note: this cancels the WHOLE play, correct only
+    // because base-set's attack is always single-target; a future
+    // multi-target attack would need a per-target cancel instead (this
+    // skill's `when` already restricts to pc.targets.length === 1, so that
+    // gap cannot bite until such a card exists).
+    //
+    // Chain note (T13, attack-divert): an attack diverted TO the idler mid-
+    // resolution does NOT re-fire this skill — on-card-targeted fires
+    // exactly once per play, and `when` reads the ORIGINAL captured targets
+    // array (CardPlayFrame.retarget reassigns a NEW array rather than
+    // mutating in place; see play.ts's doc comment on retarget). No special
+    // handling needed here: it falls out of the engine's existing
+    // single-firing contract, the same one attack-divert's own chain-ruling
+    // test already pins.
+    id: SKILL.attackToll,
+    triggers: [
+      {
+        at: "on-card-targeted",
+        forced: true,
+        when: (ctx) => {
+          const pc = ctx.playedCard;
+          return (
+            pc !== undefined &&
+            pc.card.defId === CARD.attack &&
+            pc.targets.length === 1 &&
+            pc.targets[0] === ctx.owner &&
+            pc.player !== ctx.owner &&
+            ctx.inResolution(pc.card.instanceId)
+          );
+        },
+        effect: (ctx) => {
+          const pc = ctx.playedCard!;
+          const attacker = pc.player;
+          const cardId = pc.card.instanceId;
+          // defensive: currently unreachable — nothing in the engine today
+          // mutates resolution between this trigger's own `when` check and
+          // either callback below firing (submit is the sole entry point,
+          // same posture as replace-judgment's own re-checks above) — kept
+          // as forward-compatible defense should a future seam change that
+          const voidAttack = () => {
+            if (!ctx.inResolution(cardId)) return;
+            ctx.moveCards([cardId], { zone: "resolution" }, { zone: "discard" }, "attack-toll-void");
+          };
+          const basics = ctx.handOf(attacker).filter((c) => BASIC_IDS.has(c.defId));
+          if (basics.length === 0) {
+            voidAttack();
+            return;
+          }
+          const context: QuestionContext = { card: pc.card, source: attacker, targets: [ctx.owner] };
+          ctx.chooseOption(
+            attacker,
+            "q.attack-toll",
+            [
+              { id: "pay", label: "opt.pay-toll" },
+              { id: "void", label: "opt.void-toll" },
+            ],
+            (id) => {
+              if (id === "void") {
+                voidAttack();
+                return;
+              }
+              ctx.chooseOption(
+                attacker,
+                "q.pick-toll-cost",
+                basics.map((c) => ({ id: `card:${c.instanceId}`, label: `card.${c.defId}` })),
+                (cardIdStr) => {
+                  const instanceId = Number(cardIdStr.slice("card:".length));
+                  // defensive: currently unreachable — mirrors the guard
+                  // above; nothing yet moves the attacker's hand between
+                  // this offer and its answer
+                  if (!ctx.handOf(attacker).some((c) => c.instanceId === instanceId)) return;
+                  ctx.moveCards(
+                    [instanceId],
+                    { zone: "hand", owner: attacker },
+                    { zone: "discard" },
+                    "attack-toll-cost",
+                  );
+                },
+                context,
+              );
+            },
+            context,
+          );
         },
       },
     ],

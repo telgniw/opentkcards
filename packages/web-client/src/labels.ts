@@ -79,6 +79,10 @@ export const EN: LabelTable = {
   "skill.rescue-boost": "Rescue Boost",
   "skill.attack-divert": "Attack Divert",
   "skill.attack-divert.offer": "Discard a card to divert this attack to someone else?",
+  // attack-toll is FORCED (like rescue-boost above, it carries no .offer
+  // key): it never asks the idler anything — its choose prompt below asks
+  // the ATTACKER instead (q.attack-toll)
+  "skill.attack-toll": "Attack Toll",
   // characters and roles
   "char.berserker": "Berserker",
   "char.reaver": "Reaver",
@@ -95,6 +99,7 @@ export const EN: LabelTable = {
   "char.admiral": "Admiral",
   "char.sovereign": "Sovereign",
   "char.diverter": "Diverter",
+  "char.idler": "Idler",
   "role.leader": "Leader",
   "role.guardian": "Guardian",
   "role.rebel": "Rebel",
@@ -119,6 +124,8 @@ export const EN: LabelTable = {
   "q.guard-dodge": "Play a dodge for the lord?",
   "q.pick-divert-cost": "Pick a card to discard and divert this attack",
   "q.pick-divert-target": "Pick who the attack transfers to",
+  "q.attack-toll": "Pay a basic card, or this attack has no effect on the idler",
+  "q.pick-toll-cost": "Pick a basic card to discard",
   // options and zones
   "opt.yes": "Yes",
   "opt.no": "No",
@@ -126,6 +133,8 @@ export const EN: LabelTable = {
   "opt.discard-two": "Discard two cards",
   "opt.take-damage": "Take 1 damage",
   "opt.stop-raid": "Stop raiding",
+  "opt.pay-toll": "Discard a basic card",
+  "opt.void-toll": "Void the attack",
   "zone.hand": "Hand (random card)",
   // ui chrome
   "ui.player-name": "Your name",
