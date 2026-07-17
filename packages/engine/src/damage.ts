@@ -7,6 +7,8 @@ import type { ChosenAction } from "./questions.js";
 import { fireTriggers } from "./triggers.js";
 import { player } from "./state.js";
 import { guardContent } from "./errors.js";
+import { modifiersOf } from "./distance.js";
+import { stateReaders } from "./readers.js";
 
 export class DamageFrame extends Frame {
   private stage: "before" | "apply" | "after" = "before";
@@ -107,6 +109,29 @@ export class DamageFrame extends Frame {
   }
 }
 
+// Rescue contribution value for `contributor`'s current play toward
+// `dying`'s deficit: 1 by default. `dying`'s own StatModifiers.
+// rescueValueWithSameFaction (carried by one of their character skills or
+// equipment — see modifiersOf in distance.ts) adds its bonus when the
+// contributor shares the dying player's faction — the classic LORD-skill
+// mechanic (e.g. base-set's sovereign: another EAST character's heal counts
+// +1 while the sovereign's player holds the leader role). The dying
+// player's own contribution is excluded up front, before any modifier is
+// even consulted, so a self-heal can never accidentally double-count.
+export function rescueValue(g: Game, dying: PlayerId, contributor: PlayerId): number {
+  if (contributor === dying) return 1;
+  const readers = stateReaders(g);
+  if (readers.factionOf(contributor) !== readers.factionOf(dying)) return 1;
+  let value = 1;
+  for (const m of modifiersOf(g.state, g.registry, dying)) {
+    const rule = m.rescueValueWithSameFaction;
+    if (!rule) continue;
+    if (rule.gateRole !== undefined && readers.roleOf(dying) !== rule.gateRole) continue;
+    value += rule.bonus;
+  }
+  return value;
+}
+
 export class RescueFrame extends Frame {
   // responders cycle in seat order starting at the dying player; each may
   // play multiple rescue cards (re-asked until they pass or the save lands)
@@ -141,7 +166,7 @@ export class RescueFrame extends Frame {
           to: { zone: "discard" },
           reason: "rescue",
         });
-        this.deficit--;
+        this.deficit -= rescueValue(g, this.dying, responder);
         if (this.deficit <= 0) {
           g._emit({ t: "hp-changed", player: this.dying, delta: 1, hp: 1 });
           g._pop(this);

@@ -54,10 +54,20 @@ const rescueModule: ContentModule = {
         },
       ],
     },
+    {
+      // T12 fixture: a pure StatModifiers rescue-boost, unconditional (no
+      // gateRole) — doubles a same-faction contributor's rescue value from
+      // 1 to 2. Pins the modifier hook itself (RescueFrame consults the
+      // DYING player's own modifiers via damage.ts's rescueValue); base-set's
+      // sovereign is the real consumer and additionally gates on a role.
+      id: "loc-rescue-boost",
+      modifiers: { rescueValueWithSameFaction: { bonus: 1 } },
+    },
   ],
   characters: [
     { id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" },
     { id: "loc-watcher", maxHp: 4, skills: ["loc-witness"], faction: "loc-faction" },
+    { id: "loc-boosted", maxHp: 4, skills: ["loc-rescue-boost"], faction: "loc-faction" },
   ],
   modes: [
     {
@@ -139,6 +149,40 @@ describe("dying rescue window", () => {
     );
     // the lethal blow clamps to 0, then the save restores to 1
     expect(hpChanges.map((e) => (e as { hp: number }).hp)).toEqual([0, 1]);
+  });
+
+  it("a rescue contribution's value passes through the dying player's modifier hook: one boosted card covers a 2 deficit", () => {
+    const g = rescueGame(["a", "b"], ["loc-boosted", "loc-vanilla"]);
+    const a = g.state.players[0]!;
+    const b = g.state.players[1]!;
+    b.hand.push(tonic(975, 3));
+
+    // same shape as the multi-point-deficit test above (hp 1, 2 damage, a
+    // 2 deficit) but the dying player (a) carries loc-rescue-boost: b's
+    // single heal is read as value 2 via damage.ts's rescueValue, so ONE
+    // card — not two — covers the deficit.
+    a.hp = 1;
+    g._push(new DamageFrame("b", "a", 2));
+    g._pump();
+
+    expect(g.pending?.kind).toBe("rescue-window");
+    expect(g.pending?.to).toBe("a");
+    let q = g.pending!;
+    const pass = q.options.find((o) => o.action.type === "pass")!;
+    g.submit({ player: "a", questionId: q.id, optionId: pass.id });
+
+    expect(g.pending?.to).toBe("b");
+    q = g.pending!;
+    const play = q.options.find(
+      (o) => o.action.type === "respond-card" && o.action.card === 975,
+    )!;
+    g.submit({ player: "b", questionId: q.id, optionId: play.id });
+
+    // saved by the ONE boosted card: no re-ask, window closes immediately
+    expect(g.pending).toBeNull();
+    expect(a.alive).toBe(true);
+    expect(a.hp).toBe(1);
+    expect(g.state.players[1]!.hand).toEqual([]); // exactly one card left b's hand
   });
 
   it("everyone passing means death, with on-death seam intact", () => {

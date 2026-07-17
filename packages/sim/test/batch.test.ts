@@ -64,8 +64,11 @@ describe("batch", () => {
     // Updated again for Task 11 (draw-plus-one): the admiral joins the
     // character pool (13 total now), shifting seeded deals for every player
     // count. Interim policy still applies.
-    expect(report.stats.winsByRole).toEqual({ leader: 7, rebel: 3 });
-    expect(report.stats.avgTurns).toBeCloseTo(29.8, 10);
+    // Updated again for Task 12 (rescue-boost): the sovereign joins the
+    // character pool (14 total now), shifting seeded deals for every player
+    // count. Interim policy still applies.
+    expect(report.stats.winsByRole).toEqual({ traitor: 1, rebel: 6, leader: 3 });
+    expect(report.stats.avgTurns).toBeCloseTo(38.3, 10);
     // same seed, same report: the whole report object is deterministic
     expect(await runBatch(opts)).toEqual(report);
   });

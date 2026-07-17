@@ -60,6 +60,11 @@ describe("t", () => {
     // prompt; char.usurper already existed
     expect(EN["skill.lord-guard.offer"]).toBeDefined();
     expect(EN["q.guard-dodge"]).toBeDefined();
+    // Task 12 (sovereign's rescue-boost): a pure data modifier, never
+    // offered — no .offer key exists for it (unlike every skill above) —
+    // plus the new character
+    expect(EN["skill.rescue-boost"]).toBeDefined();
+    expect(EN["char.sovereign"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {

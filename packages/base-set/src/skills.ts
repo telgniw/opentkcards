@@ -545,6 +545,29 @@ export const skills: SkillDef[] = [
       },
     ],
   },
+  {
+    // Verified classic mechanic (sovereign, LORD skill): while the
+    // sovereign's player holds the LEADER role, another EAST-faction
+    // character's heal toward saving him from dying recovers +1 — that
+    // contributor's rescue card counts 2 toward the deficit instead of 1.
+    // His own heal is unaffected regardless of role (the engine's
+    // rescueValue excludes self-contributions before consulting any
+    // modifier — see damage.ts), and a non-east contributor's heal is
+    // likewise unaffected.
+    //
+    // Pure StatModifiers data, no trigger binding at all: damage.ts's
+    // rescueValue reads this directly off the DYING player's skills
+    // whenever a RescueFrame contribution lands, gated on faction equality
+    // (opaque — see CharacterDef.faction) and, via `gateRole`, on
+    // roleOf(owner) — also opaque; ROLE.leader is just the specific string
+    // this content module happens to use for its leader role, never
+    // hardcoded engine-side. Being data rather than a trigger, this is
+    // never asked (no skill-offer, no .offer label) — the same "never
+    // asks" posture as any other FORCED mechanic, just expressed as an
+    // always-consulted modifier instead of a forced trigger binding.
+    id: SKILL.rescueBoost,
+    modifiers: { rescueValueWithSameFaction: { bonus: 1, gateRole: ROLE.leader } },
+  },
 ];
 
 // Sequential target picks, mirroring distributePoint's give-one-then-the-

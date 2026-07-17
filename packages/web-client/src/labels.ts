@@ -74,6 +74,9 @@ export const EN: LabelTable = {
   "skill.draw-plus-one.offer": "Draw an extra card?",
   "skill.lord-guard": "Lord Guard",
   "skill.lord-guard.offer": "Call your guards to dodge this for you?",
+  // rescue-boost is a pure data modifier (no trigger at all): it is never
+  // offered, so it carries no .offer key (see skills.ts's SKILL.rescueBoost)
+  "skill.rescue-boost": "Rescue Boost",
   // characters and roles
   "char.berserker": "Berserker",
   "char.reaver": "Reaver",
@@ -88,6 +91,7 @@ export const EN: LabelTable = {
   "char.avenger": "Avenger",
   "char.raider": "Raider",
   "char.admiral": "Admiral",
+  "char.sovereign": "Sovereign",
   "role.leader": "Leader",
   "role.guardian": "Guardian",
   "role.rebel": "Rebel",
