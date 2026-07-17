@@ -14,10 +14,10 @@ export interface BatchOptions {
 export interface BatchReport {
   completed: number;
   failures: { seed: number; error: string; artifact?: unknown }[];
-  // winsByFaction buckets assume the hidden-roles role vocabulary ("leader"
+  // winsByRole buckets assume the hidden-roles role vocabulary ("leader"
   // covers the leader+guardian team); winner sets outside that vocabulary
   // are keyed by their actual sorted role set, never folded into a faction
-  stats: { avgTurns: number; winsByFaction: Record<string, number> };
+  stats: { avgTurns: number; winsByRole: Record<string, number> };
 }
 
 // sim-side rng (decoupled from the engine's): tiny LCG is enough for sampling
@@ -51,7 +51,7 @@ export async function runBatch(o: BatchOptions): Promise<BatchReport> {
   const report: BatchReport = {
     completed: 0,
     failures: [],
-    stats: { avgTurns: 0, winsByFaction: {} },
+    stats: { avgTurns: 0, winsByRole: {} },
   };
   let turnsTotal = 0;
   for (let i = 0; i < o.games; i++) {
@@ -96,8 +96,8 @@ export async function runBatch(o: BatchOptions): Promise<BatchReport> {
           : winnerRoles.has("leader") || winnerRoles.has("guardian")
             ? "leader"
             : [...winnerRoles].sort().join("+") || "none";
-      report.stats.winsByFaction[faction] =
-        (report.stats.winsByFaction[faction] ?? 0) + 1;
+      report.stats.winsByRole[faction] =
+        (report.stats.winsByRole[faction] ?? 0) + 1;
     } catch (err) {
       report.failures.push({
         seed,

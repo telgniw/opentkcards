@@ -22,10 +22,10 @@ describe("batch", () => {
     expect(report.completed).toBe(21);
     // fx-mode's winner vocabulary (fx-lord/fx-agent) must not leak into the
     // hidden-roles buckets: wins land keyed by the winners' actual role set
-    const buckets = Object.keys(report.stats.winsByFaction);
+    const buckets = Object.keys(report.stats.winsByRole);
     expect(buckets).not.toContain("leader");
     expect(buckets.every((k) => k.startsWith("fx-"))).toBe(true);
-    const fxWins = Object.values(report.stats.winsByFaction).reduce((a, b) => a + b, 0);
+    const fxWins = Object.values(report.stats.winsByRole).reduce((a, b) => a + b, 0);
     expect(fxWins).toBe(21);
   }, 60_000);
 
@@ -47,7 +47,7 @@ describe("batch", () => {
     // change is EXPECTED to shift these numbers; update them deliberately
     // (and only) alongside such a change — an unexplained drift here means
     // determinism broke.
-    expect(report.stats.winsByFaction).toEqual({ leader: 3, rebel: 7 });
+    expect(report.stats.winsByRole).toEqual({ leader: 3, rebel: 7 });
     expect(report.stats.avgTurns).toBeCloseTo(39.5, 10);
     // same seed, same report: the whole report object is deterministic
     expect(await runBatch(opts)).toEqual(report);
