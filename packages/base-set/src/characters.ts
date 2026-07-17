@@ -1,7 +1,8 @@
 import type { CharacterDef, EffectContext, PlayerId, RulesQuery } from "@opencards/engine";
 import { CHARACTER, SKILL } from "./ids.js";
 
-// Roster complete: 10 characters (base-set milestone Task 17).
+// Roster complete: 10 characters (base-set milestone Task 17). C3 extends
+// the roster starting with avenger (Task 9).
 // Factions are PUBLIC character data (unlike roles, which stay hidden);
 // the pin in test/characters.test.ts extends this table as new characters
 // land.
@@ -41,6 +42,7 @@ export const characters: CharacterDef[] = [
     skills: [SKILL.distanceMinusOne, SKILL.judgmentNoDodge],
     faction: "west",
   },
+  { id: CHARACTER.avenger, maxHp: 4, skills: [SKILL.judgedRetaliation], faction: "north" },
 ];
 
 export function characterHasSkill(characterId: string, skillId: string): boolean {

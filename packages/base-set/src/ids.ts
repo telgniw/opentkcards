@@ -32,6 +32,7 @@ export const SKILL = {
   replaceJudgment: "replace-judgment",
   claimJudgment: "claim-judgment",
   judgmentNoDodge: "judgment-no-dodge",
+  judgedRetaliation: "judged-retaliation",
 } as const;
 
 export const CHARACTER = {
@@ -45,6 +46,7 @@ export const CHARACTER = {
   schemer: "schemer",
   prodigy: "prodigy",
   horseman: "horseman",
+  avenger: "avenger",
 } as const;
 
 export const ROLE = {

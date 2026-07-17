@@ -7,7 +7,9 @@
 // resolve runs (play.ts) — the seam base-set's judgment-no-dodge (horseman)
 // uses to judge and, on a red verdict, lock a target out of responding to
 // THIS play (see CardPlayFrame.responseLocked and ctx.ts's lockResponse/
-// isResponseLocked).
+// isResponseLocked). It fires unconditionally regardless of target count —
+// a zero-target play (e.g. base-set's draw-two trick) still reaches this
+// seam, with playedCard.targets simply an empty array.
 export type TimingPoint =
   | "before-card-played"
   | "on-card-targeted"

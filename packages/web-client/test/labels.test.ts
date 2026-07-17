@@ -30,8 +30,9 @@ describe("t", () => {
       "q.rescue-dying", "q.respond-dodge", "q.respond-negate",
       "q.respond-attack", "q.activate-again", "q.give-card",
       "q.pick-heart", "q.pick-transfer-target", "q.pick-zone",
-      "q.pick-replace-judgment",
-      "opt.yes", "opt.no", "opt.pass", "zone.hand",
+      "q.pick-replace-judgment", "q.judged-retaliation", "q.pick-discard",
+      "opt.yes", "opt.no", "opt.pass", "opt.discard-two", "opt.take-damage",
+      "zone.hand",
     ];
     for (const k of wire) expect(EN[k], k).toBeDefined();
     // dynamic families: one representative each
@@ -44,6 +45,9 @@ describe("t", () => {
     expect(EN["skill.replace-judgment.offer"]).toBeDefined();
     expect(EN["skill.claim-judgment.offer"]).toBeDefined();
     expect(EN["skill.judgment-no-dodge.offer"]).toBeDefined();
+    // Task 9 (avenger): judged-retaliation itself, plus the new character
+    expect(EN["skill.judged-retaliation.offer"]).toBeDefined();
+    expect(EN["char.avenger"]).toBeDefined();
   });
 
   it("ships no card name slots in English (Plan A)", () => {

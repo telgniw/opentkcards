@@ -1,23 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { CardInstance } from "@opencards/engine";
-import { scenario, Scenario } from "./scenario.js";
+import { scenario, rigDraw, type Scenario } from "./scenario.js";
 import { CHARACTER, SKILL } from "../src/ids.js";
 
-// Direct state surgery on the seeded draw pile, mirroring the established
-// engine-test pattern (e.g. engine/test/judgment.test.ts pushes a specific
-// card to the top of state.draw before pumping a JudgmentFrame). Unlike
-// those bare-engine tests, a Scenario's Game is built via Game.create, which
-// DOES enforce card-conservation invariants — so this REORDERS an existing
-// deck card to the top (last element; JudgmentFrame reveals draw[length-1])
-// rather than fabricating a new one, which would trip the "extra card"
-// invariant on the next emit.
+// Thin wrapper over the generalized rig helper (scenario.ts): this file only
+// ever needs "some red/black card", never a specific one.
 function rigJudgment(s: Scenario, color: "red" | "black"): void {
-  const idx = s.g.state.draw.findIndex((c: CardInstance) =>
+  rigDraw(s, (c) =>
     color === "black" ? c.suit === "spade" || c.suit === "club" : c.suit === "heart" || c.suit === "diamond",
   );
-  if (idx < 0) throw new Error(`rigJudgment: no ${color} card left in the draw pile`);
-  const [card] = s.g.state.draw.splice(idx, 1);
-  s.g.state.draw.push(card!);
 }
 
 describe("judgment-no-dodge (horseman)", () => {
@@ -122,4 +112,105 @@ describe("judgment-no-dodge (horseman)", () => {
     expect(s.hp("p2")).toBe(before - 1);
     expect(s.hand("p2")).toEqual(["dodge", "dodge"]); // both untouched
   });
+});
+
+describe("judged-retaliation (avenger)", () => {
+  it("non-heart verdict, source with 2+ hand cards picks discard-two: both leave the source's hand to discard", () => {
+    const s = scenario([
+      { hand: ["attack", "heal:heart:3", "dodge"] },
+      { character: CHARACTER.avenger },
+    ]);
+    rigDraw(s, (c) => c.suit === "spade");
+    s.play("p1", "attack", "p2");
+    s.pass("p2"); // no dodge card; declines the response window -> damage lands
+    expect(s.q().kind).toBe("skill-offer"); // judged-retaliation, offered to the avenger
+    expect(s.q().to).toBe("p2");
+    s.choose("p2", "yes");
+    const branchQ = s.q();
+    expect(branchQ.kind).toBe("choose");
+    expect(branchQ.to).toBe("p1"); // the choice belongs to the SOURCE, not the avenger
+    expect(branchQ.options.map((o) => o.id).sort()).toEqual(["damage", "discard"]);
+    s.choose("p1", "discard");
+    expect(s.q().kind).toBe("choose");
+    s.answer("p1", (o) => o.label === "card.heal");
+    expect(s.q().kind).toBe("choose");
+    s.answer("p1", (o) => o.label === "card.dodge");
+    expect(s.hand("p1")).toEqual([]);
+    expect(s.g.state.discard.some((c) => c.defId === "heal")).toBe(true);
+    expect(s.g.state.discard.some((c) => c.defId === "dodge")).toBe(true);
+  });
+
+  it("non-heart verdict, source picks the damage option: takes 1 damage sourced FROM the avenger", () => {
+    const s = scenario([
+      { hand: ["attack", "heal:heart:3", "dodge"] },
+      { character: CHARACTER.avenger },
+    ]);
+    rigDraw(s, (c) => c.suit === "spade");
+    const before = s.hp("p1");
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p2", "yes");
+    expect(s.q().kind).toBe("choose");
+    s.choose("p1", "damage");
+    expect(s.hp("p1")).toBe(before - 1);
+    expect(s.hand("p1")).toEqual(["heal", "dodge"]); // untouched: the damage branch spends no cards
+    const dmg = s.events().filter((e) => e.t === "damage-applied").at(-1)!;
+    expect(dmg).toMatchObject({ source: "p2", target: "p1", amount: 1 });
+    expect(s.q().kind).toBe("play-phase-action"); // back to p1's play loop
+  });
+
+  it("heart verdict: no choice window at all", () => {
+    const s = scenario([{ hand: ["attack"] }, { character: CHARACTER.avenger }]);
+    rigDraw(s, (c) => c.suit === "heart");
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p2", "yes");
+    // straight through: no choose window ever opened for p1
+    expect(s.q().kind).toBe("play-phase-action");
+  });
+
+  it("source with fewer than two hand cards: the choice is forced to the damage branch (no discard option offered)", () => {
+    const s = scenario([{ hand: ["attack"] }, { character: CHARACTER.avenger }]);
+    rigDraw(s, (c) => c.suit === "spade");
+    const before = s.hp("p1");
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p2", "yes");
+    const q = s.q();
+    expect(q.kind).toBe("choose");
+    expect(q.options.map((o) => o.id)).toEqual(["damage"]); // discard never offered
+    s.choose("p1", "damage");
+    expect(s.hp("p1")).toBe(before - 1);
+  });
+
+  it("the retaliation damage rides the normal damage pipeline: it can lethal the source into a rescue window", () => {
+    const s = scenario([
+      { hand: ["attack", "heal:heart:3", "dodge"], hp: 1 },
+      { character: CHARACTER.avenger },
+    ]);
+    rigDraw(s, (c) => c.suit === "spade");
+    s.play("p1", "attack", "p2");
+    s.pass("p2");
+    expect(s.q().kind).toBe("skill-offer");
+    s.choose("p2", "yes");
+    expect(s.q().kind).toBe("choose");
+    s.choose("p1", "damage"); // 1 damage from hp 1 -> 0: lethal without a save
+    const rescueQ = s.q();
+    expect(rescueQ.kind).toBe("rescue-window"); // the normal pipeline's rescue seam opened
+    expect(rescueQ.to).toBe("p1");
+    s.respond("p1", "heal");
+    expect(s.hp("p1")).toBe(1); // saved
+  });
+
+  // Sourceless damage (damage.source === null) has no path through any
+  // base-set card today — every dealDamage call here supplies an explicit
+  // source (the attacker, the duel opponent) or defaults to ctx.self, which
+  // is always a real player, never null. The guard in judged-retaliation's
+  // `when` (ctx.damage.source !== null) is therefore currently unreachable
+  // through base-set content alone, exactly like claim-judgment's own
+  // documented unreachable-until-a-broader-producer note above — recorded
+  // here rather than exercised by a scenario, since none exists to write.
 });
