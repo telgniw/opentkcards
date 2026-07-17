@@ -51,8 +51,10 @@ export class Narrator {
       const tgt = r.targets.length ? ` -> ${r.targets.join(",")}` : "";
       lines.push(`>> ${"  ".repeat(i)}resolving: ${cardLabel(r.card)} by ${r.playedBy ?? "?"}${tgt}`);
     });
-    // equipment additions only: a removal always shows up as a discard line
-    // above, so narrating it again here would just be an echo.
+    // equipment additions only: removals usually surface as a discard line
+    // above, but a stolen card moves straight to the thief's hidden hand and
+    // vanishes silently — narrating those non-discard departures is a
+    // recorded follow-up.
     for (const s of v.seats) {
       const prev = this.prevEquip.get(s.player);
       for (const c of s.equipment) {
