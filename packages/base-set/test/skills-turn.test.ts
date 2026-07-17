@@ -353,6 +353,30 @@ describe("draw-raid (raider)", () => {
     expect(s.q().kind).toBe("play-phase-action");
   });
 
+  it("target menu rotates clockwise from the raider, not absolute seat order", () => {
+    const s = scenario(
+      [
+        {}, // p1's own draw phase stocks p1's hand before the raider's turn
+        { character: CHARACTER.raider },
+        { hand: ["attack"] },
+        { hand: ["dodge"] },
+      ],
+      { phases: "full" },
+    );
+    // p1's full turn: draw 2 (no question), pass the play phase, discard
+    // phase ends silently (hand 2 <= hp 4)
+    s.pass("p1");
+    // p2's (raider's) draw phase: the offer, then the first pick
+    expect(s.q().kind).toBe("skill-offer");
+    expect(s.q().to).toBe("p2");
+    s.choose("p2", "yes");
+    const pickQ = s.q();
+    expect(pickQ.kind).toBe("choose");
+    // clockwise from owner p2, owner dropped: p3, p4, p1 — NOT the
+    // absolute-order p1, p3, p4
+    expect(pickQ.options.map((o) => o.id)).toEqual(["p3", "p4", "p1"]);
+  });
+
   it("no other player holds a hand card: the skill is never offered", () => {
     const s = scenario(
       [
