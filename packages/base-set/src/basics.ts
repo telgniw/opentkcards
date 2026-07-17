@@ -6,7 +6,7 @@ import { ctxHasSkill, queryHasSkill } from "./characters.js";
 export const basics: CardDef[] = [
   {
     id: CARD.attack,
-    type: "basic",
+    kind: "basic",
     copies: COPIES[CARD.attack]!,
     targets: {
       count: 1,
@@ -32,7 +32,7 @@ export const basics: CardDef[] = [
   },
   {
     id: CARD.dodge,
-    type: "basic",
+    kind: "basic",
     copies: COPIES[CARD.dodge]!,
     targets: { count: 0 },
     playableWhen: () => false, // response-only
@@ -40,7 +40,7 @@ export const basics: CardDef[] = [
   },
   {
     id: CARD.heal,
-    type: "basic",
+    kind: "basic",
     copies: COPIES[CARD.heal]!,
     targets: { count: 0 },
     rescue: true,

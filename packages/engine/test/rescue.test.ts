@@ -17,7 +17,7 @@ const rescueModule: ContentModule = {
   cards: [
     {
       id: "loc-tonic",
-      type: "basic",
+      kind: "basic",
       rescue: true,
       copies: [
         { suit: "heart", rank: 3 },

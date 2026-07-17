@@ -157,7 +157,7 @@ const fizzleModule: ContentModule = {
   cards: [
     {
       id: "fizz-armor",
-      type: "equipment",
+      kind: "equipment",
       slot: "armor",
       copies: [{ suit: "club", rank: 2 }],
       targets: { count: 0 },
@@ -166,7 +166,7 @@ const fizzleModule: ContentModule = {
     },
     {
       id: "fizz-blank",
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "spade", rank: 1 }],
       targets: { count: 0 },
       playableWhen: () => false,

@@ -9,7 +9,7 @@ import { skills } from "../src/skills.js";
 // exercise a 2-point damage event.
 const bigHit: CardDef = {
   id: "test-big-hit",
-  type: "basic",
+  kind: "basic",
   copies: [{ suit: "spade", rank: 1 }],
   targets: { count: 1 },
   resolve: (ctx, targets, card) => ctx.dealDamage(targets[0]!, 2, { card }),

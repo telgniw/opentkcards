@@ -82,7 +82,7 @@ describe("damage cause card", () => {
     const local: ContentModule = {
       id: "loc-cause", version: "0.0.0",
       cards: [{
-        id: "loc-hit", type: "basic", copies: [{ suit: "spade", rank: 9 }],
+        id: "loc-hit", kind: "basic", copies: [{ suit: "spade", rank: 9 }],
         targets: { count: 1 },
         resolve: (ctx, targets, card) => ctx.dealDamage(targets[0]!, 1, { card }),
       }],
@@ -366,7 +366,7 @@ describe("effect-capable mode on-death", () => {
     cards: [
       {
         id: "loc-filler",
-        type: "basic",
+        kind: "basic",
         copies: Array.from({ length: 6 }, (_, i) => ({
           suit: (["spade", "heart", "club", "diamond"] as const)[i % 4]!,
           rank: (i % 13) + 1,
@@ -496,7 +496,7 @@ describe("effect-capable mode on-death", () => {
       cards: [
         {
           id: "loc-pad",
-          type: "basic",
+          kind: "basic",
           copies: Array.from({ length: 6 }, (_, i) => ({
             suit: (["spade", "heart", "club", "diamond"] as const)[i % 4]!,
             rank: i + 1,

@@ -10,12 +10,12 @@ const local: ContentModule = {
   id: "loc-equip",
   version: "0.0.0",
   cards: [
-    { id: "loc-sword", type: "equipment", slot: "weapon", copies: [{ suit: "spade", rank: 6 }], targets: { count: 0 }, resolve: (ctx, _t, card) => ctx.equip(card), modifiers: { attackRange: 2 } },
-    { id: "loc-lance", type: "equipment", slot: "weapon", copies: [{ suit: "spade", rank: 7 }], targets: { count: 0 }, resolve: (ctx, _t, card) => ctx.equip(card), modifiers: { attackRange: 3 } },
-    { id: "loc-saddle", type: "equipment", slot: "mount-defense", copies: [{ suit: "club", rank: 8 }], targets: { count: 0 }, resolve: (ctx, _t, card) => ctx.equip(card), modifiers: { distanceFromOthers: 1 } },
-    { id: "loc-mend", type: "basic", copies: [{ suit: "heart", rank: 3 }], targets: { count: 0 }, playableWhen: (q, p) => q.hpOf(p) < q.maxHpOf(p), resolve: (ctx) => ctx.heal(ctx.self, 1) },
-    { id: "loc-grab", type: "basic", copies: [{ suit: "club", rank: 3 }], targets: { count: 1 }, resolve: (ctx, targets) => { const c = ctx.randomHandCard(targets[0]!); if (c) ctx.moveCards([c.instanceId], { zone: "hand", owner: targets[0]! }, { zone: "hand", owner: ctx.self }, "steal"); } },
-    { id: "loc-pad", type: "basic", copies: Array.from({ length: 8 }, (_, i) => ({ suit: "diamond" as const, rank: i + 2 })), targets: { count: 0 }, playableWhen: () => false, resolve: () => {} },
+    { id: "loc-sword", kind: "equipment", slot: "weapon", copies: [{ suit: "spade", rank: 6 }], targets: { count: 0 }, resolve: (ctx, _t, card) => ctx.equip(card), modifiers: { attackRange: 2 } },
+    { id: "loc-lance", kind: "equipment", slot: "weapon", copies: [{ suit: "spade", rank: 7 }], targets: { count: 0 }, resolve: (ctx, _t, card) => ctx.equip(card), modifiers: { attackRange: 3 } },
+    { id: "loc-saddle", kind: "equipment", slot: "mount-defense", copies: [{ suit: "club", rank: 8 }], targets: { count: 0 }, resolve: (ctx, _t, card) => ctx.equip(card), modifiers: { distanceFromOthers: 1 } },
+    { id: "loc-mend", kind: "basic", copies: [{ suit: "heart", rank: 3 }], targets: { count: 0 }, playableWhen: (q, p) => q.hpOf(p) < q.maxHpOf(p), resolve: (ctx) => ctx.heal(ctx.self, 1) },
+    { id: "loc-grab", kind: "basic", copies: [{ suit: "club", rank: 3 }], targets: { count: 1 }, resolve: (ctx, targets) => { const c = ctx.randomHandCard(targets[0]!); if (c) ctx.moveCards([c.instanceId], { zone: "hand", owner: targets[0]! }, { zone: "hand", owner: ctx.self }, "steal"); } },
+    { id: "loc-pad", kind: "basic", copies: Array.from({ length: 8 }, (_, i) => ({ suit: "diamond" as const, rank: i + 2 })), targets: { count: 0 }, playableWhen: () => false, resolve: () => {} },
   ],
   characters: [{ id: "loc-vanilla", maxHp: 4, skills: [], faction: "loc-faction" }],
   modes: [{

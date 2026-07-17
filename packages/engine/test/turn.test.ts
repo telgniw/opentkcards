@@ -98,7 +98,7 @@ const phaseSkipContent: ContentModule = {
   cards: [
     {
       id: "loc-pad2",
-      type: "basic",
+      kind: "basic",
       copies: Array.from({ length: 8 }, (_, i) => ({
         suit: "spade" as const,
         rank: i + 2,

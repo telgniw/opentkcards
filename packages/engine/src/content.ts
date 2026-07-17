@@ -29,7 +29,10 @@ export type EquipSlot = "weapon" | "armor" | "mount-defense" | "mount-offense";
 
 export interface CardDef {
   id: string;
-  type: "basic" | "trick" | "equipment";
+  // closed union, unlike CharacterDef.faction: this vocabulary IS
+  // engine-level — mechanics (e.g. a skill that forces discarding a basic
+  // card) branch on it directly, so the engine validates its presence.
+  kind: "basic" | "trick" | "equipment";
   copies: readonly Readonly<{ suit: Suit; rank: number }>[];
   targets: TargetSpec;
   // omit for always-playable; return false to hide from play-phase options
@@ -139,13 +142,14 @@ export class Registry {
 
   validate(): void {
     for (const c of this.cards.values()) {
-      if (c.type === "equipment" && !c.slot)
+      if (!c.kind) throw new Error(`card ${c.id} needs a non-empty kind`);
+      if (c.kind === "equipment" && !c.slot)
         throw new Error(`equipment card ${c.id} needs a slot`);
-      if (c.type !== "equipment" && c.slot)
+      if (c.kind !== "equipment" && c.slot)
         throw new Error(`non-equipment card ${c.id} declares a slot`);
       if (c.grantsSkill && !this.skills.has(c.grantsSkill))
         throw new Error(`card ${c.id} grants unknown skill ${c.grantsSkill}`);
-      if (c.type !== "equipment" && c.grantsSkill)
+      if (c.kind !== "equipment" && c.grantsSkill)
         throw new Error(`non-equipment card ${c.id} grants a skill`);
     }
     for (const c of this.characters.values()) {

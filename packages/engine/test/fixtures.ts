@@ -7,14 +7,14 @@ export const fixtures: ContentModule = {
   cards: [
     {
       id: "fx-draw2",
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "heart", rank: 2 }, { suit: "heart", rank: 3 }],
       targets: { count: 0 },
       resolve: (ctx) => ctx.draw(ctx.self, 2),
     },
     {
       id: "fx-groupdraw",
-      type: "trick",
+      kind: "trick",
       copies: [{ suit: "club", rank: 4 }],
       targets: { count: 0 },
       resolve: (ctx) => {
@@ -23,14 +23,14 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-gift", // exercises the single-target enumeration/threading path
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "diamond", rank: 5 }],
       targets: { count: 1 },
       resolve: (ctx, targets) => ctx.draw(targets[0]!, 1),
     },
     {
       id: "fx-pick", // exercises ctx.chooseOption / ChooseFrame
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "heart", rank: 4 }],
       targets: { count: 0 },
       resolve: (ctx) =>
@@ -46,7 +46,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-zap",
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "spade", rank: 5 }, { suit: "spade", rank: 6 }],
       targets: { count: 1 },
       resolve: (ctx, targets) => {
@@ -62,7 +62,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-shield",
-      type: "basic",
+      kind: "basic",
       copies: [{ suit: "diamond", rank: 8 }, { suit: "diamond", rank: 9 }],
       targets: { count: 0 },
       playableWhen: () => false, // response-only
@@ -70,7 +70,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-nullify",
-      type: "trick",
+      kind: "trick",
       copies: [
         { suit: "club", rank: 10 },
         { suit: "club", rank: 11 },
@@ -82,7 +82,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-hex",
-      type: "trick",
+      kind: "trick",
       copies: [{ suit: "club", rank: 13 }],
       targets: { count: 1 },
       resolve: (ctx, targets) => {
@@ -96,7 +96,7 @@ export const fixtures: ContentModule = {
       // making bears immortal — and total throughput was too low to end big
       // tables under the turn cap). 3 damage: bears take 2, games converge.
       id: "fx-bolt",
-      type: "basic",
+      kind: "basic",
       copies: [
         { suit: "spade", rank: 7 },
         { suit: "spade", rank: 8 },
@@ -108,7 +108,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-mount-def",
-      type: "equipment",
+      kind: "equipment",
       slot: "mount-defense",
       copies: [{ suit: "club", rank: 5 }],
       targets: { count: 0 },
@@ -117,7 +117,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-mount-off",
-      type: "equipment",
+      kind: "equipment",
       slot: "mount-offense",
       copies: [{ suit: "diamond", rank: 1 }],
       targets: { count: 0 },
@@ -126,7 +126,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-longarm",
-      type: "equipment",
+      kind: "equipment",
       slot: "weapon",
       copies: [{ suit: "spade", rank: 6 }],
       targets: { count: 0 },
@@ -135,7 +135,7 @@ export const fixtures: ContentModule = {
     },
     {
       id: "fx-plate", // grants fx-tough to its wearer while equipped
-      type: "equipment",
+      kind: "equipment",
       slot: "armor",
       copies: [{ suit: "club", rank: 2 }],
       targets: { count: 0 },
@@ -145,7 +145,7 @@ export const fixtures: ContentModule = {
     // 24 blank cards so draw/discard/reshuffle have material to work with
     {
       id: "fx-blank",
-      type: "basic",
+      kind: "basic",
       copies: Array.from({ length: 24 }, (_, i) => ({
         suit: (["spade", "heart", "club", "diamond"] as const)[i % 4]!,
         rank: (i % 13) + 1,

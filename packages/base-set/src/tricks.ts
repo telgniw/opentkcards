@@ -141,7 +141,7 @@ function aliveFromSelf(ctx: EffectContext): PlayerId[] {
 export const tricks: CardDef[] = [
   {
     id: CARD.trickNegate,
-    type: "trick",
+    kind: "trick",
     copies: COPIES[CARD.trickNegate]!,
     targets: { count: 0 },
     playableWhen: () => false, // response-only
@@ -149,7 +149,7 @@ export const tricks: CardDef[] = [
   },
   {
     id: CARD.drawTwo,
-    type: "trick",
+    kind: "trick",
     copies: COPIES[CARD.drawTwo]!,
     targets: { count: 0 },
     resolve: (ctx, _t, card) =>
@@ -157,7 +157,7 @@ export const tricks: CardDef[] = [
   },
   {
     id: CARD.forcedDiscard,
-    type: "trick",
+    kind: "trick",
     copies: COPIES[CARD.forcedDiscard]!,
     targets: { count: 1 },
     resolve: (ctx, targets, card) =>
@@ -169,7 +169,7 @@ export const tricks: CardDef[] = [
   },
   {
     id: CARD.cardTheft,
-    type: "trick",
+    kind: "trick",
     copies: COPIES[CARD.cardTheft]!,
     targets: {
       count: 1,
@@ -186,7 +186,7 @@ export const tricks: CardDef[] = [
   },
   {
     id: CARD.duel,
-    type: "trick",
+    kind: "trick",
     copies: COPIES[CARD.duel]!,
     targets: { count: 1 },
     resolve: (ctx, targets, card) =>
@@ -196,14 +196,14 @@ export const tricks: CardDef[] = [
   },
   {
     id: CARD.massAttackMelee,
-    type: "trick",
+    kind: "trick",
     copies: COPIES[CARD.massAttackMelee]!,
     targets: { count: 0 },
     resolve: (ctx, _t, card) => sweep(ctx, card, othersInSeatOrder(ctx), CARD.attack),
   },
   {
     id: CARD.massAttackRanged,
-    type: "trick",
+    kind: "trick",
     copies: COPIES[CARD.massAttackRanged]!,
     targets: { count: 0 },
     resolve: (ctx, _t, card) => sweep(ctx, card, othersInSeatOrder(ctx), CARD.dodge),
