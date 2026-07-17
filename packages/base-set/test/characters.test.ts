@@ -26,6 +26,7 @@ describe("character factions (public data)", () => {
       [CHARACTER.avenger]: "north",
       [CHARACTER.raider]: "north",
       [CHARACTER.admiral]: "east",
+      [CHARACTER.sovereign]: "east",
     });
   });
 });

@@ -14,7 +14,7 @@ export const baseSet: ContentModule = {
   // bump whenever replay-relevant behavior changes (a shifted sim
   // determinism golden is the tell) — the replay version gate compares
   // this against stored artifacts
-  version: "0.0.6",
+  version: "0.0.7",
   cards: [...basics, ...tricks, ...equipment],
   skills: [blackGuardSkill, ...skills],
   characters,

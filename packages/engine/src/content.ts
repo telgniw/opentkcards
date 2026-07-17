@@ -31,6 +31,19 @@ export interface StatModifiers {
   // `from` reads as `to` instead. See suit.ts's effectiveSuit for the
   // collection/apply logic.
   suitOverride?: { from: Suit; to: Suit };
+  // Rescue contribution bonus (classic LORD-skill mechanic, verified): while
+  // the OWNER of this modifier is DYING in a rescue window (damage.ts's
+  // RescueFrame), a CONTRIBUTOR whose faction equals the owner's own faction
+  // counts `bonus` extra toward the deficit instead of 1 — see damage.ts's
+  // rescueValue for the read side (its sole consumer today). Faction values
+  // stay opaque to the engine beyond non-emptiness (see CharacterDef.faction
+  // below) — only their EQUALITY is read here, never a specific value.
+  // `gateRole`, if set, additionally requires the owner's OWN roleOf to equal
+  // this string at rescue time (also an opaque id — see StateReaders.roleOf
+  // in readers.ts); omit for an unconditional (non-LORD) bonus. The owner's
+  // own contribution never qualifies regardless of this field: rescueValue
+  // special-cases dying === contributor before any modifier is consulted.
+  rescueValueWithSameFaction?: { bonus: number; gateRole?: string };
 }
 
 export type EquipSlot = "weapon" | "armor" | "mount-defense" | "mount-offense";
