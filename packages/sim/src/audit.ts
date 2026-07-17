@@ -81,7 +81,19 @@ export function auditArtifact(artifact: ReplayArtifact, content: ContentModule[]
         atGameEnd: exit === null && endResolution.has(e.card),
       });
     }
-    if (e.t === "cards-moved" && e.reason === "response" && e.from.zone === "hand") {
+    // "response" is the asked player's own satisfied contribution;
+    // "guard-response" is a delegation skill's own sub-poll (e.g. base-set's
+    // lord-guard) — a volunteer paying from THEIR hand on the asked player's
+    // behalf (see engine/ctx.ts's ResponseWindowOptions.reason). Both are
+    // real response-window contributions and belong in this tally. Other C3
+    // move reasons (the judgment family, raid, attack-toll-cost/void,
+    // attack-divert-cost) are direct effects with no response-window demand
+    // behind them — not a "response" at all — so they stay out of it.
+    if (
+      e.t === "cards-moved" &&
+      (e.reason === "response" || e.reason === "guard-response") &&
+      e.from.zone === "hand"
+    ) {
       responses.push({
         eventIndex: i,
         by: e.from.owner,

@@ -3,7 +3,7 @@ import * as api from "../src/index.js";
 
 describe("public api", () => {
   it("exports the engine surface", () => {
-    expect(api.ENGINE_VERSION).toBe("0.0.5");
+    expect(api.ENGINE_VERSION).toBe("0.0.6");
     expect(typeof api.Game.create).toBe("function");
     expect(typeof api.buildRegistry).toBe("function");
   });
