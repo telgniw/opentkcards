@@ -234,10 +234,10 @@ describe("GameScreen", () => {
     // scoped to the prompt's own options — the opponent ring also renders a
     // "Deflector" chip (an unrelated button), so an unscoped role query
     // would match that instead of the option under test
-    const btn = container.querySelector(".prompt .options button .pid") as HTMLButtonElement;
-    expect(btn.textContent).toContain("Deflector"); // seat-2's character
+    const pid = container.querySelector(".prompt .options button .pid") as HTMLElement;
+    expect(pid.textContent).toContain("Deflector"); // seat-2's character
     expect(container.textContent).not.toMatch(/seat-\d/);
-    fireEvent.click(btn);
+    fireEvent.click(pid);
     expect(onAnswer).toHaveBeenCalledWith("q4", "seat-2");
   });
 });

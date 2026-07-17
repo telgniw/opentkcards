@@ -129,10 +129,11 @@ const warned = new Set<string>();
 export function t(key: string): string {
   const v = active[key];
   if (v !== undefined) return v;
-  // seat labels are per-player-id and cannot be enumerated statically;
-  // PromptBar resolves seat.<id> to the character name before calling t(),
-  // so this fallback is a safety net for non-view contexts and the
-  // terminal client, where the raw id is the only display form available
+  // seat labels are per-player-id and cannot be enumerated statically; for
+  // seat labels PromptBar resolves the character name itself and never
+  // calls t() at all. This fallback is a safety net for other, non-view
+  // contexts; it mirrors the raw-id display form the terminal client
+  // prints directly (that client does not import this module).
   if (key.startsWith("seat.")) return key.slice("seat.".length);
   if (!warned.has(key)) {
     warned.add(key);
