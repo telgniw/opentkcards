@@ -214,6 +214,25 @@ describe("GameScreen", () => {
     expect(onAnswer).toHaveBeenCalledWith("q3", "o1");
   });
 
+  // CL10: hand can empty out mid-game (all cards played); HandRow renders a
+  // dim "empty" label in that case but no test had ever pinned it, and the
+  // state has never been seen in a live playtest — verify the label shows,
+  // no card faces render, and an empty hand does not suppress the prompt.
+  it("shows the empty-hand label and no card faces when yourHand is empty, without suppressing the prompt", () => {
+    const q = {
+      id: "q5",
+      to: "seat-0",
+      kind: "play-phase-action",
+      prompt: "q.play-or-pass",
+      options: [{ id: "o1", label: "opt.pass", action: { type: "pass" as const } }],
+    };
+    const v = mkView({ yourHand: [], pending: { to: "seat-0", question: q } });
+    const { container } = render(<GameScreen view={v} names={new Map()} log={[]} submitted={null} error={null} onLeave={noop} onAnswer={noop} />);
+    expect(container.querySelector(".hand-row")?.textContent).toContain("empty");
+    expect(container.querySelectorAll(".hand-row .card-face").length).toBe(0);
+    expect(screen.getByRole("button", { name: "Pass" })).toBeTruthy();
+  });
+
   // CL9-label: server-built choice menus (damage-redirect transfer target,
   // give-card receivers) label options "seat.<playerId>" — the option
   // button must resolve that to the seat's character name, same as every
