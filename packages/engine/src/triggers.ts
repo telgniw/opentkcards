@@ -10,9 +10,11 @@
 // isResponseLocked). It fires unconditionally regardless of target count —
 // a zero-target play (e.g. base-set's draw-two trick) still reaches this
 // seam, with playedCard.targets simply an empty array. on-response-demanded
-// fires from within ResponseWindowFrame (respond.ts), once per still-unmet
-// card of an open response window's demand, immediately before that window
-// is about to ask its CURRENT responder — never for a responder skipped as
+// fires from within ResponseWindowFrame (respond.ts), once per ASK
+// ATTEMPT: immediately before the window is about to ask its CURRENT
+// responder for each still-needed card — a pass re-fires it for the same
+// card at the NEXT responder, and a window with no `demand` tag set still
+// fires with demand undefined. It never fires for a responder skipped as
 // already-dead (an auto-skip path never reaches this seam at all). The
 // demand itself is opaque to the engine (ResponseWindowOptions.demand, a
 // content-set tag — e.g. base-set's attack sets "dodge"); a skill bound

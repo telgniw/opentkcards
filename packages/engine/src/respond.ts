@@ -43,6 +43,9 @@ export class ResponseWindowFrame extends Frame {
   // way but WHO the played card came out of; the caller has already moved
   // `cards` out of the volunteer's hand (its own nested window did that).
   private satisfyExternally(g: Game, cards: readonly CardInstance[]): void {
+    // stale or double call (the window already completed): ignore rather
+    // than corrupt — onPlayed/onAllDeclined must fire exactly once
+    if (this.done) return;
     this.collected.push(...cards);
     if (this.collected.length >= (this.opts.count ?? 1)) {
       this.done = true;

@@ -189,4 +189,14 @@ describe("play-phase counters", () => {
     expect(ctx.characterOf("a")).toBe("fx-vanilla");
     expect(ctx.factionOf("a")).toBe("fx-north");
   });
+
+  // roleOf is deliberately absent from RulesQuery (readers.ts/query.ts): a
+  // target/playable filter keyed on a hidden role could leak it through
+  // which options turn out legal. Pin the RUNTIME object, not just the TS
+  // surface — a blanket spread of stateReaders would carry the property
+  // even though the interface omits it.
+  it("RulesQuery has no roleOf at runtime", () => {
+    const q = makeRulesQuery(Game.forTest(abPlayPhase(), buildRegistry([])));
+    expect("roleOf" in q).toBe(false);
+  });
 });

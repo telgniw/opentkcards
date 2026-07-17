@@ -166,11 +166,13 @@ export interface JudgmentPayload {
 }
 
 // Payload for on-response-demanded — fired by ResponseWindowFrame
-// (respond.ts) right before it is about to ask `to`, once per still-unmet
-// card of the window's demand (never fired for a responder skipped as
-// already-dead; never for an auto-skip path). `demand` is
-// ResponseWindowOptions.demand carried through untouched — opaque to the
-// engine, meaningful only to content (e.g. base-set's attack sets "dodge").
+// (respond.ts) right before it is about to ask `to`, once per ask attempt
+// (each still-needed card, re-fired at the next responder after a pass;
+// never fired for a responder skipped as already-dead — an auto-skip path
+// never reaches this seam). `demand` is ResponseWindowOptions.demand
+// carried through untouched — opaque to the engine, meaningful only to
+// content (e.g. base-set's attack sets "dodge"), and undefined for a
+// window that set no tag.
 // `accept` is the SAME predicate the outer window uses, so a delegation
 // skill's own sub-poll (a nested openResponseWindow call) accepts exactly
 // what the outer window would have.
@@ -182,9 +184,10 @@ export interface JudgmentPayload {
 // ResponseWindowFrame.satisfyExternally in respond.ts. It is reachable only
 // through this one payload (never a standing EffectContext method), so it
 // stays scoped to whichever skill's effect is handed this specific firing.
-// Meaningful only from within a skill bound to this timing point; calling
-// it after the window already completed, or more than once per firing, is
-// undefined.
+// Meaningful only from within a skill bound to this timing point. Once the
+// window has completed (its onPlayed or onAllDeclined already ran), any
+// further satisfy call is IGNORED — a stale or double call is a no-op, so
+// the window's completion callbacks fire exactly once.
 export interface RespondDemandPayload {
   to: PlayerId;
   demand?: string;
