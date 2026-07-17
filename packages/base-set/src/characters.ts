@@ -43,6 +43,7 @@ export const characters: CharacterDef[] = [
     faction: "west",
   },
   { id: CHARACTER.avenger, maxHp: 4, skills: [SKILL.judgedRetaliation], faction: "north" },
+  { id: CHARACTER.raider, maxHp: 4, skills: [SKILL.drawRaid], faction: "north" },
 ];
 
 export function characterHasSkill(characterId: string, skillId: string): boolean {
