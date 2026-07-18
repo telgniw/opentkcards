@@ -57,6 +57,21 @@ describe("judgment-no-dodge (horseman)", () => {
     expect(s.q().to).toBe("p2");
   });
 
+  it.fails("serialization freeze: engine correctly asks the schemer to use replace-judgment without throwing", async () => {
+    const s = scenario([
+      { character: CHARACTER.horseman, hand: ["attack"] },
+      { character: CHARACTER.schemer, hand: ["dodge", "heal:heart:3"] },
+    ]);
+    rigJudgment(s, "red");
+    s.play("p1", "attack", "p2");
+    expect(s.q().kind).toBe("skill-offer"); // judgment-no-dodge
+    s.choose("p1", "yes");
+    expect(s.q().kind).toBe("skill-offer"); // replace-judgment
+    expect(s.q().to).toBe("p2");
+    // Verify it survives structuredClone for network serialization
+    structuredClone(s.q());
+  });
+
   // Rider 5(a): a real base-set scenario proving the schemer's
   // replace-judgment swap flows all the way into judgment-no-dodge's
   // verdict, now that a real producer exists.
@@ -95,6 +110,8 @@ describe("judgment-no-dodge (horseman)", () => {
     expect(s.hand("p3")).toHaveLength(0); // the heal left for resolution, then discard
     expect(s.g.state.discard.some((c) => c.defId === "heal")).toBe(true);
   });
+
+
 
   // Pin: no base-set character carries both judgment-no-dodge and
   // double-response, so this combines them on a test-only character to lock
