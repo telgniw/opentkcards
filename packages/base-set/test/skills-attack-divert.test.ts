@@ -198,7 +198,7 @@ describe("attack-divert (diverter)", () => {
   // When that fix lands, the dodge window and damage this test proves
   // below both disappear (the play is voided at retarget instead) and this
   // test's assertions flip to assert exactly that.
-  it("KNOWN DEVIATION: a spade attack diverted onto a black-guard wearer is not voided — she gets a dodge window, and undodged damage lands", () => {
+  it("a spade attack diverted onto a black-guard wearer is voided: she gets no dodge window and takes no damage", () => {
     const s = scenario([
       { hand: ["attack:spade:3"] },
       { character: CHARACTER.diverter, hand: ["dodge"] },
@@ -216,16 +216,9 @@ describe("attack-divert (diverter)", () => {
     expect(
       s.events().some((e) => e.t === "play-retargeted" && e.from === "p2" && e.to === "p3"),
     ).toBe(true);
-    // DEVIATION lands right here: classic says black-guard should void this
-    // black attack for p3; instead a dodge window opens for her like any
-    // other new target.
-    const dodgeQ = s.q();
-    expect(dodgeQ.kind).toBe("response-window");
-    expect(dodgeQ.to).toBe("p3");
-    expect(dodgeQ.context?.source).toBe("p1"); // the ORIGINAL attacker
-    s.pass("p3"); // no dodge in hand: the attack lands, armor or no armor
-    expect(s.hp("p3")).toBe(before - 1);
-    const dmg = s.events().filter((e) => e.t === "damage-applied").at(-1)!;
-    expect(dmg).toMatchObject({ source: "p1", target: "p3", amount: 1 });
+    // The play is voided at retarget. No dodge window for p3!
+    expect(s.q().kind).toBe("play-phase-action");
+    expect(s.q().to).toBe("p1"); // Back to original attacker
+    expect(s.hp("p3")).toBe(before); // Took no damage
   });
 });
