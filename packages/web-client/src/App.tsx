@@ -5,7 +5,10 @@ import { HomeScreen } from "./screens/HomeScreen.js";
 import { LobbyScreen } from "./screens/LobbyScreen.js";
 
 export function App() {
-  const url = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? "ws://127.0.0.1:8080";
+  const defaultWsUrl = typeof window !== "undefined"
+    ? `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:8080`
+    : "ws://127.0.0.1:8080";
+  const url = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? defaultWsUrl;
   const g = useGame(url);
   const s = g.state;
   switch (s.screen) {
