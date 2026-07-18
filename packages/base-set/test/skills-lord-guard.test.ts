@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scenario } from "./scenario.js";
-import { CHARACTER } from "../src/ids.js";
+import { CARD, CHARACTER } from "../src/ids.js";
 
 // T8: the usurper's LORD skill (lord-guard) — verified classic mechanic.
 // When the usurper needs to dodge, north-faction others may call in and
@@ -120,5 +120,57 @@ describe("lord-guard (usurper, LORD skill)", () => {
     expect(s.hand("p3")).toEqual([]);
     expect(s.hand("p4")).toEqual([]);
     expect(s.hand("p2")).toEqual([]); // the lord's own hand was never touched
+  });
+
+  // C3-final fix: sweep()'s two response windows (tricks.ts) carried no
+  // `demand` tag at all, so on-response-demanded fired with demand
+  // undefined and this skill's `when` (demand === "dodge") never engaged —
+  // even for the ranged sweep, whose per-target window demands exactly the
+  // dodge lord-guard exists to delegate. The melee sweep's window demands an
+  // attack instead, which must NOT engage this dodge-only lord skill.
+  it("leader-usurper targeted by a RANGED mass attack with a north guard present: guard offer fires, volunteer's dodge saves the lord", () => {
+    const s = scenario([
+      { hand: ["mass-attack-ranged"] },
+      { character: CHARACTER.usurper, role: "leader", hand: ["heal"] },
+      { character: CHARACTER.schemer, hand: ["dodge"] },
+    ]);
+    s.play("p1", CARD.massAttackRanged);
+    // negate window over p2's portion (aliveFromSelf order: p1, p2, p3);
+    // nobody holds trick-negate
+    s.pass("p1");
+    s.pass("p2");
+    s.pass("p3");
+    // the ranged sweep's dodge demand now reaches lord-guard exactly like a
+    // plain attack's dodge demand does
+    expect(s.q().kind).toBe("skill-offer");
+    expect(s.q().to).toBe("p2");
+    s.choose("p2", "yes");
+    expect(s.q().kind).toBe("response-window");
+    expect(s.q().to).toBe("p3"); // guard sub-poll: north others, dropping the lord
+    s.respond("p3", "dodge");
+    expect(s.hp("p2")).toBe(4); // usurper maxHp 4: dodged, no damage to the lord
+    expect(s.hand("p3")).toEqual([]); // the volunteer's card left THEIR hand
+    expect(s.hand("p2")).toEqual(["heal"]); // the lord's hand is untouched
+    expect(
+      s.events().some((e) => e.t === "cards-moved" && e.reason === "guard-response"),
+    ).toBe(true);
+  });
+
+  it("leader-usurper targeted by a MELEE mass attack: no guard offer at all (demand \"attack\" != \"dodge\")", () => {
+    const s = scenario([
+      { hand: ["mass-attack-melee"] },
+      { character: CHARACTER.usurper, role: "leader", hand: ["attack"] },
+      { character: CHARACTER.schemer, hand: ["attack"] },
+    ]);
+    s.play("p1", CARD.massAttackMelee);
+    s.pass("p1");
+    s.pass("p2");
+    s.pass("p3");
+    // asked directly: the melee sweep's demand tag is "attack", not "dodge",
+    // so lord-guard's `when` never fires for it
+    expect(s.q().kind).toBe("response-window");
+    expect(s.q().to).toBe("p2");
+    s.respond("p2", "attack");
+    expect(s.hp("p2")).toBe(4); // answered the demand himself: no damage
   });
 });

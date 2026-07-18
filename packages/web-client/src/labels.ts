@@ -48,6 +48,11 @@ export const EN: LabelTable = {
   "skill.double-response.offer": "Use Double Response?",
   "skill.damage-redirect": "Damage Redirect",
   "skill.damage-redirect.offer": "Spend a heart card to redirect this damage?",
+  // spades-as-hearts is a pure data modifier (no trigger at all, like
+  // rescue-boost/attack-toll below): it silently changes how the
+  // deflector's spade cards are viewed and never asks anything, so it
+  // carries no .offer key (see skills.ts's SKILL.spadesAsHearts)
+  "skill.spades-as-hearts": "Spades as Hearts",
   "skill.skip-discard": "Skip Discard",
   "skill.skip-discard.offer": "Skip your discard phase?",
   "skill.claim-damage-card": "Claim Damage Card",

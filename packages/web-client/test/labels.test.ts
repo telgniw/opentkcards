@@ -62,6 +62,10 @@ describe("t", () => {
     // prompt; char.usurper already existed
     expect(EN["skill.lord-guard.offer"]).toBeDefined();
     expect(EN["q.guard-dodge"]).toBeDefined();
+    // spades-as-hearts (deflector's suit-view modifier): a pure data
+    // modifier like rescue-boost/attack-toll below — never offered, so it
+    // carries no .offer key either
+    expect(EN["skill.spades-as-hearts"]).toBeDefined();
     // Task 12 (sovereign's rescue-boost): a pure data modifier, never
     // offered — no .offer key exists for it (unlike every skill above) —
     // plus the new character
