@@ -111,6 +111,13 @@ function sweep(
         accept: (c) => c.defId === respondWith,
         prompt: `q.respond-${respondWith}`,
         context: { card, source: ctx.self, targets: [target] },
+        // demand mirrors respondWith (CARD.dodge/CARD.attack are literally
+        // "dodge"/"attack"): the ranged sweep's per-target window now reaches
+        // the on-response-demanded seam exactly like a plain attack's dodge
+        // demand does, so lord-guard (skills.ts) engages for it too; the
+        // melee sweep's "attack" tag is unconsumed today but is the seam a
+        // future attack-delegation skill would bind to.
+        demand: respondWith,
         onPlayed: proceedRest,
         onAllDeclined: () => {
           // continuation first: the DamageFrame then lands on top (LIFO) and
