@@ -81,6 +81,8 @@ export interface EffectContext {
   // (e.g. a question context naming the judgment card under replacement)
   // uses this instead.
   resolutionCard(instanceId: number): Readonly<CardInstance> | undefined;
+  // Retrieves the live, current target list for the play currently mid-resolution.
+  currentTargets(instanceId: number): PlayerId[] | undefined;
   openResponseWindow(opts: ResponseWindowOptions): void;
   chooseOption(
     player: PlayerId,
@@ -303,6 +305,11 @@ export function makeEffectContext(
     },
     resolutionCard: (instanceId) =>
       g.state.resolution.find((c) => c.instanceId === instanceId),
+    currentTargets: (instanceId) => {
+      const frame = currentPlayFrame(g);
+      if (frame && frame.card === instanceId) return [...frame.targets];
+      return undefined;
+    },
     openResponseWindow: (opts) =>
       g._push(new ResponseWindowFrame(opts, contentId)),
     chooseOption: (id, prompt, choices, onChosen, context) =>

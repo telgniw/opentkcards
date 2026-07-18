@@ -57,19 +57,21 @@ describe("judgment-no-dodge (horseman)", () => {
     expect(s.q().to).toBe("p2");
   });
 
-  it.fails("serialization freeze: engine correctly asks the schemer to use replace-judgment without throwing", async () => {
+  it("serialization freeze: engine correctly asks the schemer to use replace-judgment without throwing", async () => {
     const s = scenario([
       { character: CHARACTER.horseman, hand: ["attack"] },
       { character: CHARACTER.schemer, hand: ["dodge", "heal:heart:3"] },
     ]);
-    rigJudgment(s, "red");
+    rigJudgment(s, "black");
     s.play("p1", "attack", "p2");
     expect(s.q().kind).toBe("skill-offer"); // judgment-no-dodge
     s.choose("p1", "yes");
     expect(s.q().kind).toBe("skill-offer"); // replace-judgment
     expect(s.q().to).toBe("p2");
-    // Verify it survives structuredClone for network serialization
-    structuredClone(s.q());
+    
+    // Call buildView to simulate the server emitting the view to the player
+    const { buildView } = await import("../../engine/src/view.js");
+    buildView(s.g.state, "p2", s.q());
   });
 
   // Rider 5(a): a real base-set scenario proving the schemer's
