@@ -55,8 +55,8 @@ export class CardPlayFrame extends Frame {
   readonly responseLocked = new Set<PlayerId>();
   constructor(
     private player_: PlayerId,
-    private card: number,
-    private targets: PlayerId[],
+    readonly card: number,
+    public targets: PlayerId[],
   ) {
     super();
   }
