@@ -162,6 +162,7 @@ export class Game {
     )
       throw new Error("invariant: duplicate option id");
     if (question.context) {
+      question.context = structuredClone(question.context);
       if (question.context.targets) Object.freeze(question.context.targets);
       Object.freeze(question.context);
     }
