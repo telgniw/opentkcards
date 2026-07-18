@@ -184,4 +184,48 @@ describe("attack-divert (diverter)", () => {
     const dmg = s.events().filter((e) => e.t === "damage-applied").at(-1)!;
     expect(dmg).toMatchObject({ source: "p1", target: "p2", amount: 1 });
   });
+
+  // KNOWN DEVIATION (C3 final review, 2026-07-18 ruling): the classic rule
+  // for the lock-skill armor (equipment.ts's blackGuardSkill) says it voids
+  // black attacks however they arrive, including one that arrives by
+  // divert. The current engine does not: the armor's before-card-played
+  // trigger only ever reads the play's ORIGINAL targets, and this skill's
+  // own retarget (on-card-targeted, later in the same play — see
+  // ctx.retargetPlay) never re-consults the NEW target's armor. yi ruled:
+  // ship this behavior for this milestone, pin it here with a positive
+  // assertion on the dodge window and the resulting damage, and fix it in
+  // a dedicated session directly following this milestone (see backlog).
+  // When that fix lands, the dodge window and damage this test proves
+  // below both disappear (the play is voided at retarget instead) and this
+  // test's assertions flip to assert exactly that.
+  it("KNOWN DEVIATION: a spade attack diverted onto a black-guard wearer is not voided — she gets a dodge window, and undodged damage lands", () => {
+    const s = scenario([
+      { hand: ["attack:spade:3"] },
+      { character: CHARACTER.diverter, hand: ["dodge"] },
+      { equipment: ["armor-black-guard"], hand: [] },
+    ]);
+    const before = s.hp("p3");
+    s.playCard("p1", "attack:spade:3", "p2");
+    expect(s.q().kind).toBe("skill-offer"); // attack-divert, offered to p2
+    expect(s.q().to).toBe("p2");
+    s.choose("p2", "yes");
+    s.answer("p2", (o) => o.label === "card.dodge"); // pay her only hand card
+    const targetQ = s.q();
+    expect(targetQ.options.map((o) => o.id)).toEqual(["p3"]); // her only in-range candidate
+    s.choose("p2", "p3");
+    expect(
+      s.events().some((e) => e.t === "play-retargeted" && e.from === "p2" && e.to === "p3"),
+    ).toBe(true);
+    // DEVIATION lands right here: classic says black-guard should void this
+    // black attack for p3; instead a dodge window opens for her like any
+    // other new target.
+    const dodgeQ = s.q();
+    expect(dodgeQ.kind).toBe("response-window");
+    expect(dodgeQ.to).toBe("p3");
+    expect(dodgeQ.context?.source).toBe("p1"); // the ORIGINAL attacker
+    s.pass("p3"); // no dodge in hand: the attack lands, armor or no armor
+    expect(s.hp("p3")).toBe(before - 1);
+    const dmg = s.events().filter((e) => e.t === "damage-applied").at(-1)!;
+    expect(dmg).toMatchObject({ source: "p1", target: "p3", amount: 1 });
+  });
 });
