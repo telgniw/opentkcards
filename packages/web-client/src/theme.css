@@ -76,7 +76,7 @@ body {
 .card-face.small .card-text { display: none; }
 .card-face.small .corner { top: 3px; left: 4px; font-size: 10px; }
 
-.hand-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.hand-row { display: flex; gap: 8px; flex-wrap: wrap; min-height: 152px; }
 .hand-card { cursor: pointer; }
 .hand-card.selected { outline: 2px solid var(--id-blue); border-radius: 8px; }
 
