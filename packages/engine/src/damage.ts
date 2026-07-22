@@ -9,6 +9,7 @@ import { player } from "./state.js";
 import { guardContent } from "./errors.js";
 import { modifiersOf } from "./distance.js";
 import { stateReaders } from "./readers.js";
+import { rotateClockwise } from "./rotate.js";
 
 export class DamageFrame extends Frame {
   private stage: "before" | "apply" | "after" = "before";
@@ -150,9 +151,9 @@ export class RescueFrame extends Frame {
   proceed(g: Game, answer?: ChosenAction): void {
     if (this.order.length === 0) {
       const ps = g.state.players;
-      const start = ps.findIndex((p) => p.id === this.dying);
-      for (let k = 0; k < ps.length; k++) {
-        const p = ps[(start + k) % ps.length]!;
+      const rotated = rotateClockwise(ps.map((p) => p.id), this.dying);
+      for (const pid of rotated) {
+        const p = ps.find((x) => x.id === pid)!;
         if (p.alive) this.order.push(p.id);
       }
     }
