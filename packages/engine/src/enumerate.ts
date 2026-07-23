@@ -4,6 +4,7 @@ import type { QuestionOption } from "./questions.js";
 import { player } from "./state.js";
 import { guardContent } from "./errors.js";
 import { makeRulesQuery } from "./query.js";
+import { rotateClockwise } from "./rotate.js";
 
 export function enumeratePlayOptions(
   g: Game,
@@ -13,11 +14,13 @@ export function enumeratePlayOptions(
   const hand = player(g.state, self).hand;
   const q = makeRulesQuery(g);
   // display-only: candidates rotate clockwise starting after self, not
-  // absolute seat order (engine cannot import base-set's shared fromAnchor
-  // helper, so the same rotation is reimplemented locally here)
-  const ps = g.state.players;
-  const si = ps.findIndex((p) => p.id === self);
-  const ordered = [...ps.slice(si + 1), ...ps.slice(0, si)];
+  // absolute seat order
+  const orderedIds = rotateClockwise(
+    g.state.players.map((p) => p.id),
+    self,
+    true,
+  );
+  const ordered = orderedIds.map((id) => g.state.players.find((p) => p.id === id)!);
   for (const card of hand) {
     const def = g.registry.card(card.defId);
     if (

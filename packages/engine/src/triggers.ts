@@ -44,6 +44,7 @@ import type { PlayerId } from "./events.js";
 import { makeEffectContext } from "./ctx.js";
 import { player } from "./state.js";
 import { guardContent } from "./errors.js";
+import { rotateClockwise } from "./rotate.js";
 
 export type TriggerData = Partial<
   Pick<
@@ -78,11 +79,13 @@ export function fireTriggers(
   // one character's skills fire in their skills-array order, then that
   // player's equipment-granted skills in equipment-zone order.
   const actor = g.state.turn?.active ?? g.state.players[0]!.id;
-  const start = g.state.players.findIndex((p) => p.id === actor);
-  const n = g.state.players.length;
+  const ordered = rotateClockwise(
+    g.state.players.map((p) => p.id),
+    actor,
+  );
   const eligible: EligibleSkill[] = [];
-  for (let k = 0; k < n; k++) {
-    const p = g.state.players[(start + k) % n]!;
+  for (const pid of ordered) {
+    const p = g.state.players.find((x) => x.id === pid)!;
     // the dying player's own deathrattle still fires on the on-death seam
     // (death is already announced; their cards are discarded after the seam)
     const dyingSelf = at === "on-death" && data.dying?.player === p.id;

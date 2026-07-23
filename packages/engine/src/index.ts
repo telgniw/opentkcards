@@ -46,6 +46,7 @@ export type { Agent, AgentAnswer } from "./agent.js";
 export { RandomAgent } from "./random-agent.js";
 export type { RulesQuery } from "./query.js";
 export { rngInt, seedRng, shuffle, type RngState } from "./rng.js";
+export { rotateClockwise } from "./rotate.js";
 export {
   hashEvents,
   makeArtifact,

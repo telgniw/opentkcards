@@ -20,6 +20,7 @@ export class Narrator {
   private discardSeen = 0;
   private prevPendingTo: string | null = null;
   private prevResolution: { id: number; label: string }[] = [];
+  private prevEquip = new Map<string, Set<number>>();
 
   constructor(
     private cardLabel: (c: CardInstance) => string,
@@ -41,7 +42,6 @@ export class Narrator {
     const nowIds = new Set(v.resolution.map((r) => r.card.instanceId));
     const done = this.prevResolution.filter((p) => !nowIds.has(p.id));
     const doneIds = new Set(done.map((f) => f.id));
-    for (const f of done) lines.push(`>> finished: ${f.label}`);
     for (const c of pile.slice(this.discardSeen)) {
       if (doneIds.has(c.instanceId)) continue; // covered by its finished line
       const after = this.prevPendingTo ? ` (after ${this.nameOf(this.prevPendingTo)})` : "";
@@ -51,6 +51,7 @@ export class Narrator {
           : `>> discard: ${this.cardLabel(c)}${after}`,
       );
     }
+    for (const f of done) lines.push(`>> finished: ${f.label}`);
     const prevIds = new Set(this.prevResolution.map((p) => p.id));
     v.resolution.forEach((r, i) => {
       if (prevIds.has(r.card.instanceId)) return;
@@ -59,6 +60,13 @@ export class Narrator {
         `>> ${"  ".repeat(i)}resolving: ${this.cardLabel(r.card)} by ${r.playedBy ? this.nameOf(r.playedBy) : "?"}${tgt}`,
       );
     });
+    for (const s of v.seats) {
+      const prev = this.prevEquip.get(s.player);
+      for (const c of s.equipment) {
+        if (prev?.has(c.instanceId)) continue;
+        lines.push(`>> equip: ${this.cardLabel(c)} (${this.nameOf(s.player)})`);
+      }
+    }
     this.remember(v);
     return lines;
   }
@@ -67,5 +75,6 @@ export class Narrator {
     this.discardSeen = v.discardPile.length;
     this.prevResolution = v.resolution.map((r) => ({ id: r.card.instanceId, label: this.cardLabel(r.card) }));
     this.prevPendingTo = v.pending?.to ?? null;
+    this.prevEquip = new Map(v.seats.map((s) => [s.player, new Set(s.equipment.map((c) => c.instanceId))]));
   }
 }

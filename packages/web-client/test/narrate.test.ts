@@ -113,4 +113,43 @@ describe("Narrator", () => {
       ">> finished: attack!17",
     ]);
   });
+
+  it("prints discard lines before finished lines when both happen in the same update", () => {
+    const n = mkN();
+    const attack = mkCard(17, "attack");
+    const dodge = mkCard(5, "dodge");
+    n.update(mkView());
+    n.update(mkView({ resolution: [{ card: attack, playedBy: "seat-0", targets: ["seat-2"] }] }));
+    // dodge and attack finish simultaneously: resolution is empty (attack
+    // done), dodge is a top-level discard; discard prints before finished
+    const lines = n.update(mkView({ discardPile: [dodge, attack] }));
+    expect(lines).toEqual([
+      ">> discard: dodge!5",
+      ">> finished: attack!17",
+    ]);
+  });
+
+  it("announces new equipment and skips already-present equipment on first view", () => {
+    const n = mkN();
+    const sword = mkCard(10, "weapon-range-2");
+    // first view: equipment already present — no narration
+    expect(
+      n.update(mkView({
+        seats: [
+          { player: "seat-0", seat: 0, character: { id: "warlord", maxHp: 4, faction: "neutral" }, hp: 4, maxHp: 4, alive: true, handCount: 1, equipment: [sword], delayed: [], role: "leader" },
+          { player: "seat-2", seat: 2, character: { id: "deflector", maxHp: 3, faction: "east" }, hp: 2, maxHp: 3, alive: true, handCount: 4, equipment: [], delayed: [], role: null },
+        ],
+      })),
+    ).toEqual([]);
+    // second view: new equipment appears on seat-2
+    const shield = mkCard(11, "armor-black-guard");
+    expect(
+      n.update(mkView({
+        seats: [
+          { player: "seat-0", seat: 0, character: { id: "warlord", maxHp: 4, faction: "neutral" }, hp: 4, maxHp: 4, alive: true, handCount: 1, equipment: [sword], delayed: [], role: "leader" },
+          { player: "seat-2", seat: 2, character: { id: "deflector", maxHp: 3, faction: "east" }, hp: 2, maxHp: 3, alive: true, handCount: 4, equipment: [shield], delayed: [], role: null },
+        ],
+      })),
+    ).toEqual([">> equip: armor-black-guard!11 (seat-2)"]);
+  });
 });
